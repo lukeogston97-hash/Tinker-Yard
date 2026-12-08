@@ -51,21 +51,26 @@ export async function handleFeedback({ request, env }) {
   const info = body.info && typeof body.info === 'object' ? body.info : {};
   const sender = await senderId(request.headers.get('cf-connecting-ip') ?? 'local');
 
-  const recent = await env.DB
-    .prepare("SELECT COUNT(*) AS n FROM feedback WHERE sender = ? AND created_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day')")
-    .bind(sender)
-    .first();
-  if (Number(recent?.n ?? 0) >= LIMITS.perDay) return reply(429, 'That is plenty for today. Thanks!');
+  try {
+    const recent = await env.DB
+      .prepare("SELECT COUNT(*) AS n FROM feedback WHERE sender = ? AND created_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 day')")
+      .bind(sender)
+      .first();
+    if (Number(recent?.n ?? 0) >= LIMITS.perDay) return reply(429, 'That is plenty for today. Thanks!');
 
-  await env.DB
-    .prepare('INSERT INTO feedback (kind, message, contact, version, channel, device, quality, screen, user_agent, player, sender) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(
-      kind, message, clean(body.contact, LIMITS.contact) || null,
-      clean(info.version, 20) || null, clean(info.channel, 12) || null, clean(info.device, 12) || null,
-      clean(info.quality, 12) || null, clean(info.screen, 24) || null,
-      clean(request.headers.get('user-agent'), 240) || null, clean(info.player, 48) || null, sender,
-    )
-    .run();
+    await env.DB
+      .prepare('INSERT INTO feedback (kind, message, contact, version, channel, device, quality, screen, user_agent, player, sender) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(
+        kind, message, clean(body.contact, LIMITS.contact) || null,
+        clean(info.version, 20) || null, clean(info.channel, 12) || null, clean(info.device, 12) || null,
+        clean(info.quality, 12) || null, clean(info.screen, 24) || null,
+        clean(request.headers.get('user-agent'), 240) || null, clean(info.player, 48) || null, sender,
+      )
+      .run();
+  } catch (error) {
+    console.error('feedback not saved', error);
+    return reply(503, 'Feedback is having a rest. Try again soon.');
+  }
   return reply(200, 'Thanks');
 }
 
