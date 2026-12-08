@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script>
+    // Relative links need the trailing slash (/test -> /test/).
+    if (!location.pathname.endsWith('/') && !location.pathname.endsWith('.html')) location.replace(location.pathname + '/' + location.search + location.hash);
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0D0B09">
+  <meta name="description" content="Tinkeryard: an RC physics playground in your browser. Drive RC buggies around the backyard.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Tinkeryard</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230D0B09'/%3E%3Cpath fill='%23EFE7D6' d='M6 7h20v5h-7.5v13h-5V12H6z'/%3E%3Cpath fill='%230D0B09' d='M15 12h2v4h-2z'/%3E%3Crect x='6' y='27' width='20' height='2' fill='%23FF6A13'/%3E%3C/svg%3E">
+  <link rel="preload" href="game/vendor/fonts/big-shoulders-stencil-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="game/vendor/fonts/big-shoulders-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="game/ui/styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./game/vendor/three/three.module.min.js",
+        "three/addons/": "./game/vendor/three/addons/",
+        "@dimforge/rapier3d-compat": "./game/vendor/rapier/rapier.mjs"
+      }
+    }
+  </script>
+  <link rel="modulepreload" href="game/vendor/three/three.module.min.js">
+  <link rel="modulepreload" href="game/vendor/rapier/rapier.mjs">
+</head>
+<body>
+  <main id="app" class="app">
+    <div id="loading" class="loading" role="status" aria-live="polite">
+      <div class="loading-inner">
+        <div class="wordmark loading-wordmark" aria-label="Tinkeryard">TINKERYARD</div>
+        <p class="tagline"><span class="tagline-rule" aria-hidden="true"></span>RC physics playground</p>
+        <div class="loading-bar" aria-hidden="true"><span class="loading-fill"></span></div>
+        <p class="loading-text">Opening the shed</p>
+      </div>
+    </div>
+  </main>
+  <noscript><p class="noscript">Tinkeryard needs JavaScript switched on.</p></noscript>
+  <script type="module" src="game/main.js"></script>
+</body>
+</html>
