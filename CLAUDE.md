@@ -19,6 +19,7 @@ Read `docs/DESIGN.md` (what Luke decided) and `docs/ARCHITECTURE.md` (how the co
 - `npm run check` type-checks everything (JSDoc + TypeScript, no build step). Must pass.
 - `npm test` runs the simulation and core tests in Node. Must pass.
 - `npm run vendor` re-copies three.js, Rapier and the fonts into `site/test/game/vendor` after a library version change.
+- Every push to main is built and published by the Cloudflare Pages project `tinker-yard` (through the Cloudflare Workers and Pages GitHub app). If the test link stops updating after a push, the project's Deployments list will show whether a build started.
 - The website is the `site/` folder (Cloudflare Pages output directory). Test builds live at `site/test/` (`/test/` online). When Luke approves one, `npm run release` copies it to the main link (`site/index.html` and `site/game/`), then commit and push.
 
 ## Rules for the code
