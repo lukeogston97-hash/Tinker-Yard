@@ -8,7 +8,7 @@ Read `docs/DESIGN.md` (what Luke decided) and `docs/ARCHITECTURE.md` (how the co
 
 - Quick answers. Bullet lists with a single "- " per line. No em-dashes anywhere (UI text, docs, commits, replies).
 - Ask before building anything big or ambiguous; small fixes can just be done.
-- After every fix or change, give him the test link: https://tinkeryard.pages.dev/test/ (Pages project `tinkeryard`; the `tinker-yard` Worker is kept for the yard server).
+- After every fix or change, give him the test link: https://tinker-yard.pages.dev/test/ (Pages project `tinker-yard`, publishing the `site/` folder; the separate `tinker-yard` Worker is kept for the yard server).
 - He tests on his PC (keyboard) and his phone (touch). Both must work.
 - Commit or push only when he asks (building an agreed change counts).
 
