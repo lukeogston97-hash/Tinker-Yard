@@ -19,7 +19,7 @@ export function setAnisotropy(value) {
  * @param {() => HTMLCanvasElement} draw
  * @param {{ srgb?: boolean, repeat?: boolean }} [opts]
  */
-function cached(key, draw, opts = {}) {
+export function cached(key, draw, opts = {}) {
   let tex = cache.get(key);
   if (!tex) {
     tex = new THREE.CanvasTexture(draw());
@@ -32,7 +32,7 @@ function cached(key, draw, opts = {}) {
 }
 
 /** @param {number} w @param {number} h */
-function canvas(w, h) {
+export function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -43,7 +43,7 @@ function canvas(w, h) {
  * Fills a canvas pixel by pixel. fn returns [r, g, b] in 0..255.
  * @param {number} w @param {number} h @param {(x: number, y: number) => number[]} fn
  */
-function paint(w, h, fn) {
+export function paint(w, h, fn) {
   const c = canvas(w, h);
   const ctx = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
   const img = ctx.createImageData(w, h);
@@ -62,7 +62,7 @@ function paint(w, h, fn) {
  * @param {ReturnType<typeof valueNoise>} noise @param {number} x @param {number} y @param {number} size
  * @param {number} cellsX noise cells across the tile @param {number} cellsY @param {number} [octaves]
  */
-const tile = (noise, x, y, size, cellsX, cellsY = cellsX, octaves = 4) =>
+export const tile = (noise, x, y, size, cellsX, cellsY = cellsX, octaves = 4) =>
   fbm(noise, (x * cellsX) / size, (y * cellsY) / size, octaves, cellsX, cellsY);
 
 // Ground ---------------------------------------------------------------------
@@ -106,11 +106,25 @@ export function dirtTexture(size) {
       const t = clamp(0.45 + (big - 0.5) * 0.8 + (grain - 0.5) * 0.45, 0, 1);
       return [lerp(118, 176, t), lerp(58, 96, t), lerp(34, 58, t)];
     });
+    // small stones pressed into the dirt: mostly dirt-coloured, a few dark, fewer pale,
+    // each with a soft shadow; drawn wrapped so the tile has no seams
     const r = rng(83), s = size / 256;
-    for (let i = 0; i < 900 * (size / 512) ** 2; i++) {
-      const g = 90 + r() * 90;
-      ctx.fillStyle = `rgba(${g + 40},${g},${g - 20},0.55)`;
-      ctx.beginPath(); ctx.arc(r() * size, r() * size, (0.6 + r() * 1.6) * s, 0, Math.PI * 2); ctx.fill();
+    const dot = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ rad) => {
+      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+        if (x + ox < -rad || x + ox > size + rad || y + oy < -rad || y + oy > size + rad) continue;
+        ctx.beginPath(); ctx.arc(x + ox, y + oy, rad, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+    for (let i = 0; i < 420 * (size / 512) ** 2; i++) {
+      const x = r() * size, y = r() * size, rad = (0.3 + r() * r() * 1.15) * s;
+      ctx.fillStyle = 'rgba(58,24,10,0.3)';
+      dot(x + rad * 0.3, y + rad * 0.45, rad * 1.05);
+      const tone = r();
+      const col = tone < 0.62 ? [150 + r() * 40, 90 + r() * 28, 60 + r() * 22]
+        : tone < 0.88 ? [92 + r() * 26, 48 + r() * 18, 28 + r() * 14]
+          : [172 + r() * 26, 146 + r() * 26, 118 + r() * 26];
+      ctx.fillStyle = `rgba(${col[0] | 0},${col[1] | 0},${col[2] | 0},${(0.45 + r() * 0.35).toFixed(2)})`;
+      dot(x, y, rad);
     }
     return c;
   }, { repeat: true });

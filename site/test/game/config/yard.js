@@ -1,8 +1,14 @@
 // The Backyard: the one Tinkeryard map. Everything placed in the world is
 // listed here as data, so growing the yard means adding entries, not code.
 // World frame: +X east, +Y up, +Z south. Metres. Yaw is radians about +Y.
-// Layout: house along the south fence, shed in the south-east corner with its
-// roller door facing west across the lawn to the dirt patch in the north-west.
+//
+// Layout (32 x 26 m inside the fences):
+// - House and patio along the south fence; rainwater tank and bins at its east end.
+// - Tinker shed in the south-east corner, roller door facing west, four buggies
+//   parked on the apron outside.
+// - Dirt track in the north-west: rollers, a tabletop, a banked berm, mounds.
+// - Lawn in the middle: Hills Hoist, trampoline, sandpit, jumps, pipes, cones.
+// - Hedges along the west and north fences: the sunset backdrop for the menu.
 
 /**
  * @typedef {[number, number, number]} Vec3
@@ -11,7 +17,10 @@
  * @typedef {{ pos: Vec3, yaw: number }} SpawnPoint
  * @typedef {{ min: Vec3, max: Vec3, count: number }} GlintArea  world-space box of menu sun glints
  * @typedef {{ kind: 'roller' | 'table' | 'mound', x: number, z: number, length: number, width: number,
- *             height: number, yaw?: number }} DirtFeature
+ *             height: number, yaw?: number }
+ *         | { kind: 'berm', x: number, z: number, radius: number, width: number, height: number,
+ *             from: number, sweep: number }} DirtFeature
+ *   berm: a banked turn around (x, z), rising to the outside; from and sweep are angles in radians
  * @typedef {{
  *   sunAzimuth: number, sunElevation: number, sunColor: number, sunIntensity: number,
  *   fillAzimuth: number, fillElevation: number, fillColor: number, fillIntensity: number,
@@ -28,67 +37,107 @@ const FLOOR = 0.02; // top of the concrete slabs
 export const YARD = {
   id: 'backyard',
   name: 'The Backyard',
-  bounds: { x0: -11, x1: 11, z0: -9, z1: 9 },
+  bounds: { x0: -16, x1: 16, z0: -13, z1: 13 },
 
   ground: {
-    size: [24, 20], // heightfield footprint, a little past the fences
+    size: [34, 28], // heightfield footprint, a little past the fences
     cell: 0.2,
     seed: 7,
     lawnBumps: 0.035, // gentle undulation of the lawn, metres
     dirt: {
-      x0: -10.2, x1: -1.6, z0: -8.2, z1: -1.2,
+      x0: -15.2, x1: -3.5, z0: -12.2, z1: -2.5,
       edgeNoise: 0.6, // how ragged the lawn/dirt edge is, metres
       features: /** @type {DirtFeature[]} */ ([
-        { kind: 'roller', x: -8.4, z: -4.6, length: 3.4, width: 0.9, height: 0.2 },
-        { kind: 'roller', x: -7.2, z: -4.6, length: 3.4, width: 0.9, height: 0.22 },
-        { kind: 'roller', x: -6.0, z: -4.6, length: 3.4, width: 0.9, height: 0.2 },
-        { kind: 'table', x: -3.8, z: -6.4, length: 2.6, width: 1.6, height: 0.3 },
-        { kind: 'mound', x: -3.4, z: -2.6, length: 2.2, width: 2.0, height: 0.26 },
-        { kind: 'mound', x: -9.0, z: -7.2, length: 1.6, width: 1.6, height: 0.34 },
+        { kind: 'roller', x: -9.6, z: -5.2, length: 3.0, width: 0.9, height: 0.2 },
+        { kind: 'roller', x: -8.4, z: -5.2, length: 3.0, width: 0.9, height: 0.22 },
+        { kind: 'roller', x: -7.2, z: -5.2, length: 3.0, width: 0.9, height: 0.2 },
+        { kind: 'berm', x: -12.2, z: -8.8, radius: 2.4, width: 1.3, height: 0.34, from: Math.PI, sweep: Math.PI / 2 },
+        { kind: 'table', x: -8.0, z: -10.8, length: 2.8, width: 1.8, height: 0.3, yaw: Math.PI / 2 },
+        { kind: 'mound', x: -5.0, z: -4.2, length: 2.4, width: 2.2, height: 0.28 },
+        { kind: 'mound', x: -4.8, z: -9.4, length: 1.8, width: 1.8, height: 0.3 },
+        { kind: 'mound', x: -13.6, z: -4.0, length: 1.6, width: 1.6, height: 0.25 },
       ]),
     },
   },
 
   /** @type {Placement[]} */
   props: [
-    // structures
-    { id: 'shed', type: 'shed', pos: [9.1, FLOOR, 5.6], yaw: Math.PI / 2 }, // roller door faces west
-    { type: 'slab', pos: [8.9, 0, 4.75], params: { size: [4.0, 6.2], height: FLOOR } }, // shed floor
-    { type: 'slab', pos: [5.25, 0, 3.5], params: { size: [3.3, 3.6], height: FLOOR } }, // apron outside the roller door
-    { type: 'slab', pos: [-4.2, 0, 7.17], params: { size: [13.4, 3.56], height: FLOOR } }, // patio
-    { type: 'houseWall', pos: [0, 0, 9.07], params: { length: 22.2, height: 2.7 } },
-    { type: 'fence', pos: [0, 0, -9.05], params: { length: 22.2 } },
-    { type: 'fence', pos: [-11.05, 0, 0], yaw: Math.PI / 2, params: { length: 18.2 } },
-    { type: 'fence', pos: [11.05, 0, 0], yaw: Math.PI / 2, params: { length: 18.2 } },
+    // house, shed, slabs and fences
+    { id: 'shed', type: 'shed', pos: [14.1, FLOOR, 10.6], yaw: Math.PI / 2 }, // roller door faces west
+    { type: 'slab', pos: [13.9, 0, 9.75], params: { size: [4.0, 6.2], height: FLOOR } }, // shed floor
+    { type: 'slab', pos: [10.15, 0, 8.5], params: { size: [3.5, 3.8], height: FLOOR } }, // apron outside the roller door
+    { type: 'slab', pos: [-6.0, 0, 11.05], params: { size: [18.0, 3.8], height: FLOOR } }, // patio
+    { type: 'pavers', pos: [5.7, 0, 10.2], params: { size: [5.4, 1.2], height: FLOOR } }, // path from the patio to the shed
+    { type: 'houseWall', pos: [-5.0, 0, 13.07], params: { length: 22.2, height: 2.7, acAt: 7.4 } },
+    { type: 'fence', pos: [11.05, 0, 13.05], params: { length: 9.9 } }, // south, behind the shed
+    { type: 'fence', pos: [0, 0, -13.05], params: { length: 32.2 } },
+    { type: 'fence', pos: [-16.05, 0, 0], yaw: Math.PI / 2, params: { length: 26.2 } },
+    { type: 'fence', pos: [16.05, 0, 0], yaw: Math.PI / 2, params: { length: 26.2 } },
 
     // garden
-    { type: 'gardenBed', pos: [7.0, 0, 8.45], params: { size: [7.6, 1.0] } },
-    { type: 'gardenBed', pos: [6.2, 0, -8.45], params: { size: [7.4, 1.0] } },
-    { type: 'gardenBed', pos: [-10.6, 0, -2.1], yaw: Math.PI / 2, params: { size: [13.0, 0.7], hedge: true } }, // west fence
-    { type: 'gardenBed', pos: [-5.9, 0, -8.65], params: { size: [8.6, 0.7], hedge: true } }, // north fence, behind the dirt
-    { type: 'gumTree', pos: [8.3, 0, -4.8] },
-    { type: 'hillsHoist', pos: [4.4, 0, -3.4] },
+    { type: 'gardenBed', pos: [-15.6, 0, -4.5], yaw: Math.PI / 2, params: { size: [16.0, 0.8], hedge: true } }, // west fence
+    { type: 'gardenBed', pos: [-9.0, 0, -12.6], params: { size: [12.0, 0.8], hedge: true } }, // north fence, behind the dirt
+    { type: 'gardenBed', pos: [8.6, 0, -12.5], params: { size: [9.0, 1.0] } },
+    { type: 'veggieBed', pos: [15.35, 0, -1.6], yaw: Math.PI / 2, params: { size: [3.6, 1.1] } },
+    { type: 'gumTree', pos: [12.4, 0, -9.6] },
+    { type: 'gumTree', pos: [5.2, 0, -10.6] },
+    { type: 'lemonTree', pos: [-12.6, 0, 6.6] },
+    { type: 'hillsHoist', pos: [2.4, 0, 1.8] },
+    { type: 'trampoline', pos: [-0.6, 0, -8.8] },
+    { type: 'sandpit', pos: [-1.2, 0, 6.2], params: { size: [2.2, 2.2] } },
+    { type: 'waterTank', pos: [4.6, 0, 12.0] },
+    { type: 'dogKennel', pos: [15.2, 0, 3.2], yaw: Math.PI },
+    { type: 'woodpile', pos: [15.4, 0, 5.4], yaw: Math.PI / 2 },
+    { type: 'brickPallet', pos: [10.3, 0, 12.0] },
+    { type: 'bbq', pos: [-2.4, FLOOR, 12.55] },
+    { type: 'outdoorTable', pos: [-7.0, FLOOR, 10.9] },
 
-    // things to drive at, over and through
-    { type: 'ramp', pos: [2.8, 0, -3.1], yaw: Math.PI, params: { length: 0.9, width: 0.6, height: 0.18 } },
-    { type: 'ramp', pos: [-3.4, FLOOR, 7.0], params: { length: 0.8, width: 0.55, height: 0.14 } },
-    { type: 'ramp', pos: [-1.4, 0, 3.9], yaw: -Math.PI / 2, params: { length: 1.1, width: 0.7, height: 0.24 } },
-    { type: 'palletStack', pos: [-9.9, FLOOR, 7.9], params: { count: 2 } },
-    { type: 'cableDrum', pos: [0.2, FLOOR, 8.15] },
-    { type: 'tyreStack', pos: [-9.8, 0, 3.4], params: { count: 3 } },
-    { type: 'tyreStack', pos: [-9.0, 0, 4.1], params: { count: 1 } },
+    // things to drive at, over, under and through
+    { type: 'tabletop', pos: [6.2, 0, -2.2], params: { length: 2.6, top: 0.9, width: 1.1, height: 0.24 } },
+    { type: 'quarterPipe', pos: [-2.6, 0, 1.0], yaw: Math.PI, params: { radius: 0.6, width: 1.4, deck: 0.4 } },
+    { type: 'ramp', pos: [4.2, 0, 5.2], yaw: Math.PI, params: { length: 0.9, width: 0.6, height: 0.18 } },
+    { type: 'ramp', pos: [-9.5, FLOOR, 10.2], params: { length: 0.8, width: 0.55, height: 0.14 } },
+    { type: 'ramp', pos: [0.8, 0, -3.6], yaw: -Math.PI / 2, params: { length: 1.1, width: 0.7, height: 0.24 } },
+    { type: 'concretePipe', pos: [8.6, 0, -6.0] },
+    { type: 'concretePipe', pos: [9.85, 0, -6.0] },
+    { type: 'palletStack', pos: [-14.0, FLOOR, 12.2], params: { count: 2 } },
+    { type: 'cableDrum', pos: [1.6, FLOOR, 12.3] },
+    { type: 'tyreStack', pos: [-3.0, 0, -1.4], params: { count: 3 } },
+    { type: 'tyreStack', pos: [-2.4, 0, -2.0], params: { count: 1 } },
+    { type: 'boatTrailer', pos: [14.4, 0, -6.6], yaw: Math.PI / 2 },
 
     // loose things that move when you hit them
-    { type: 'cone', pos: [-8.6, FLOOR, 6.3] },
-    { type: 'cone', pos: [-7.3, FLOOR, 6.3] },
-    { type: 'cone', pos: [-6.0, FLOOR, 6.3] },
-    { type: 'cone', pos: [-4.7, FLOOR, 6.3] },
-    { type: 'cone', pos: [-2.6, 0, -1.0] },
-    { type: 'cone', pos: [-1.7, 0, -0.6] },
-    { type: 'brick', pos: [-1.1, 0, -5.4], yaw: 0.3 },
-    { type: 'brick', pos: [-0.86, 0, -5.4], yaw: 0.3 },
-    { type: 'brick', pos: [-0.98, 0.076, -5.38], yaw: 0.25 },
-    { type: 'ball', pos: [2.2, 0, 0.6] },
+    ...[-0.6, 0.6, 1.8, 3.0, 4.2, 5.4].map((x) => ({ type: 'cone', pos: /** @type {Vec3} */ ([x, 0, 3.8]) })), // slalom
+    { type: 'cone', pos: [-3.0, 0, -3.4] },
+    { type: 'cone', pos: [-3.0, 0, -4.6] },
+    { type: 'brick', pos: [1.6, 0, -5.6], yaw: 0.2 },
+    { type: 'brick', pos: [1.85, 0, -5.55], yaw: 0.2 },
+    { type: 'brick', pos: [1.72, 0.076, -5.58], yaw: 0.15 },
+    { type: 'brick', pos: [2.4, 0, -6.2] },
+    { type: 'brick', pos: [2.6, 0, -6.0], yaw: 1.2 },
+    { type: 'plank', pos: [1.0, 0, -6.5], yaw: 0.15 },
+    { type: 'plank', pos: [1.05, 0.035, -6.75], yaw: 0.22 },
+    { type: 'soccerBall', pos: [3.4, 0, 0.6] },
+    { type: 'footy', pos: [0.2, 0, 2.8], yaw: 0.6 },
+    { type: 'tennisBall', pos: [2.9, 0, 2.3] },
+    { type: 'tennisBall', pos: [2.1, 0, 2.6] },
+    { type: 'tennisBall', pos: [2.7, 0, 1.2] },
+    { type: 'cardboardBox', pos: [6.98, 0, 5.4] },
+    { type: 'cardboardBox', pos: [7.42, 0, 5.4] },
+    { type: 'cardboardBox', pos: [7.2, 0.3, 5.4], yaw: 0.1 },
+    { type: 'cardboardBox', pos: [7.9, 0, 6.0], yaw: 0.4, params: { size: [0.5, 0.36, 0.4] } },
+    { type: 'cardboardBox', pos: [6.6, 0, 6.1], yaw: -0.3, params: { size: [0.36, 0.26, 0.3] } },
+    { type: 'bucket', pos: [7.3, 0, 6.5], params: { colour: 'red' } },
+    { type: 'bucket', pos: [0.4, FLOOR, 11.6], params: { colour: 'blue' } },
+    { type: 'plasticChair', pos: [-1.2, FLOOR, 11.2], yaw: Math.PI },
+    { type: 'plasticChair', pos: [-3.6, FLOOR, 11.3], yaw: Math.PI + 0.3 },
+    { type: 'esky', pos: [-1.0, FLOOR, 12.4], yaw: 0.2 },
+    { type: 'jerryCan', pos: [11.6, FLOOR, 6.9], yaw: 0.4 },
+    { type: 'wheelieBin', pos: [6.9, 0, 12.5], params: { lid: 'red' } },
+    { type: 'wheelieBin', pos: [7.6, 0, 12.5], params: { lid: 'yellow' } },
+    { type: 'wheelieBin', pos: [8.3, 0, 12.5], params: { lid: 'green' } },
+    { type: 'tyre', pos: [7.6, 0, -4.4] },
+    { type: 'tyre', pos: [8.5, 0, -3.8] },
   ],
 
   /**
@@ -98,28 +147,28 @@ export const YARD = {
    */
   surroundings: {
     trees: /** @type {[number, number, number, number][]} */ ([
-      [-13.5, 12.5, 2.6, 4.2], [2.5, -14, 2.4, 4.4], [6.5, -16.5, 3.2, 5], [10.5, -13, 2.2, 3.8], [14, -17, 3, 4.6],
-      [14, -9, 2.6, 4.2], [16.5, -3, 3.2, 4.8], [14.5, 3, 2.4, 4], [17, 8, 3, 4.6], [15, 13.5, 2.6, 4.2],
-      [-12, 15, 3, 4.6], [-4, 14, 2.6, 4.2], [5, 16, 3.2, 5], [12, 14.5, 2.4, 4],
-      [-14.5, 6, 2.8, 4.4], [-17, 10.5, 3.2, 5], [-15, -1, 2.2, 3.6],
+      [3.0, -16.5, 2.6, 4.4], [8.0, -18.5, 3.2, 5.0], [12.5, -15.5, 2.4, 4.0], [17.5, -17.5, 3.0, 4.6],
+      [19.0, -9.0, 2.6, 4.2], [21.5, -2.5, 3.2, 4.8], [19.0, 4.0, 2.4, 4.0], [21.0, 10.0, 3.0, 4.6],
+      [-12.0, 17.5, 3.0, 4.6], [-4.0, 16.5, 2.6, 4.2], [5.0, 18.0, 3.2, 5.0], [13.0, 16.0, 2.4, 4.0],
+      [-18.5, 6.0, 2.8, 4.4], [-21.0, 11.0, 3.2, 5.0],
     ]),
     roofs: /** @type {[number, number, number, number, number][]} */ ([
-      [7, -18, 10, 6, -0.05], [-18.5, 5, 7, 10, 0.02], [18, -3, 7, 9, 0],
+      [9.0, -21.0, 10, 6, -0.05], [-21.5, 8.0, 7, 10, 0.02], [22.0, -2.0, 7, 9, 0], [-6.0, 20.5, 12, 7, 0.03],
     ]),
   },
 
   /** Buggies parked on the apron outside the shed, noses to the yard, ready to drive. */
   vehicles: /** @type {ParkedVehicle[]} */ ([
-    { type: 'buggy', livery: 'orange', pos: [4.6, FLOOR, 2.4], yaw: WEST },
-    { type: 'buggy', livery: 'blue', pos: [4.6, FLOOR, 3.1], yaw: WEST },
-    { type: 'buggy', livery: 'green', pos: [4.6, FLOOR, 3.8], yaw: WEST },
-    { type: 'buggy', livery: 'yellow', pos: [4.6, FLOOR, 4.5], yaw: WEST },
+    { type: 'buggy', livery: 'orange', pos: [9.6, FLOOR, 7.4], yaw: WEST },
+    { type: 'buggy', livery: 'blue', pos: [9.6, FLOOR, 8.1], yaw: WEST },
+    { type: 'buggy', livery: 'green', pos: [9.6, FLOOR, 8.8], yaw: WEST },
+    { type: 'buggy', livery: 'yellow', pos: [9.6, FLOOR, 9.5], yaw: WEST },
   ]),
 
-  /** Where extra buggies appear when every parked one is taken. */
+  /** Where extra buggies appear when every parked one is taken (online, when the yard is busy). */
   spawnPoints: /** @type {SpawnPoint[]} */ ([
-    { pos: [3.6, 0, 2.4], yaw: WEST }, { pos: [3.6, 0, 3.1], yaw: WEST }, { pos: [3.6, 0, 3.8], yaw: WEST },
-    { pos: [3.6, 0, 4.5], yaw: WEST }, { pos: [3.6, 0, 1.7], yaw: WEST },
+    { pos: [8.0, 0, 7.4], yaw: WEST }, { pos: [8.0, 0, 8.1], yaw: WEST }, { pos: [8.0, 0, 8.8], yaw: WEST },
+    { pos: [8.0, 0, 9.5], yaw: WEST }, { pos: [8.0, 0, 6.7], yaw: WEST },
   ]),
 
   /** The main menu looks along the workbench and out of the shed door (camera and target in the shed's frame). */
@@ -130,8 +179,8 @@ export const YARD = {
     exit: /** @type {Vec3[]} */ ([[2.3, 1.65, -1.75], [2.2, 1.35, -3.4]]),
     /** Sun sparkling in the hedges seen through the door (world boxes), soft bokeh in the menu. */
     glints: /** @type {GlintArea[]} */ ([
-      { min: [-9.9, 0.5, -8.2], max: [-9.4, 1.6, 3.2], count: 34 },
-      { min: [-9.6, 0.5, -8.0], max: [-2.0, 1.5, -7.6], count: 18 },
+      { min: [-14.9, 0.5, -12.0], max: [-14.4, 1.6, 3.2], count: 34 },
+      { min: [-14.6, 0.5, -11.9], max: [-3.4, 1.5, -11.4], count: 18 },
     ]),
   },
 
@@ -146,7 +195,7 @@ export const YARD = {
       sunAzimuth: -1.9, sunElevation: 0.75, sunColor: 0xfff0dc, sunIntensity: 3.2,
       fillAzimuth: 1.2, fillElevation: 0.5, fillColor: 0xfff1e2, fillIntensity: 0,
       skyZenith: 0x3d74c4, skyHorizon: 0xcfe3f2, skyGain: 0.85, hemiSky: 0xdbe9ff, hemiGround: 0x4a4230,
-      hemiIntensity: 0.55, envIntensity: 0.5, exposure: 1.0, fog: 0xc9dcec, fogDensity: 0.008,
+      hemiIntensity: 0.55, envIntensity: 0.5, exposure: 1.0, fog: 0xc9dcec, fogDensity: 0.007,
     },
   }),
 };

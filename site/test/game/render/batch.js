@@ -22,19 +22,15 @@ export function batchStatic(root) {
   root.updateMatrixWorld(true);
   rootInverse.copy(root.matrixWorld).invert();
 
-  /** @type {Map<string, { material: THREE.Material, cast: boolean, receive: boolean, meshes: THREE.Mesh[] }>} */
+  /** @type {Map<string, Bucket>} */
   const buckets = new Map();
   collect(root, buckets, true);
 
   let removed = 0;
   for (const bucket of buckets.values()) {
     if (bucket.meshes.length < 2) continue;
-    const geometries = bucket.meshes.map((mesh) => prepare(mesh, bucket.material));
-    const merged = mergeGeometries(geometries, false);
-    for (const g of geometries) g.dispose();
+    const merged = mergeBucket(bucket);
     if (!merged) continue; // incompatible parts: leave them as they were
-    merged.computeBoundingSphere();
-    merged.computeBoundingBox();
     const mesh = new THREE.Mesh(merged, bucket.material);
     mesh.name = `batch:${bucket.material.name || bucket.material.type}`;
     mesh.castShadow = bucket.cast;
@@ -47,8 +43,39 @@ export function batchStatic(root) {
 }
 
 /**
+ * A model reduced to one geometry per material, in the model's own frame, for
+ * drawing many copies with instancing. The model itself is left untouched.
+ * @param {THREE.Object3D} root
+ * @returns {{ geometry: THREE.BufferGeometry, material: THREE.Material, cast: boolean, receive: boolean }[]}
+ */
+export function partsByMaterial(root) {
+  root.updateMatrixWorld(true);
+  rootInverse.copy(root.matrixWorld).invert();
+  /** @type {Map<string, Bucket>} */
+  const buckets = new Map();
+  collect(root, buckets, true);
+  const parts = [];
+  for (const bucket of buckets.values()) {
+    const geometry = mergeBucket(bucket);
+    if (geometry) parts.push({ geometry, material: bucket.material, cast: bucket.cast, receive: bucket.receive });
+  }
+  return parts;
+}
+
+/** @param {Bucket} bucket */
+function mergeBucket(bucket) {
+  const geometries = bucket.meshes.map((mesh) => prepare(mesh, bucket.material));
+  const merged = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
+  if (geometries.length > 1) for (const g of geometries) g.dispose();
+  merged?.computeBoundingSphere();
+  merged?.computeBoundingBox();
+  return merged;
+}
+
+/**
+ * @typedef {{ material: THREE.Material, cast: boolean, receive: boolean, meshes: THREE.Mesh[] }} Bucket
  * @param {THREE.Object3D} obj
- * @param {Map<string, { material: THREE.Material, cast: boolean, receive: boolean, meshes: THREE.Mesh[] }>} buckets
+ * @param {Map<string, Bucket>} buckets
  * @param {boolean} isRoot
  */
 function collect(obj, buckets, isRoot) {

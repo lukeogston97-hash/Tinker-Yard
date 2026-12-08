@@ -274,6 +274,24 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 @media (orientation: portrait) {
   .menu-column { top: auto; bottom: max(calc(var(--s) * 30), 150px); }
   .menu-status { left: max(calc(var(--s) * 10.9), calc(24px + var(--safe-l))); right: auto; bottom: max(calc(var(--s) * 13), 64px); }
+  /* the wordmark always fits across a narrow phone */
+  .menu .wordmark { font-size: min(max(calc(var(--s) * 16.8), 52px), calc((100vw - 100px) / 4.7)); }
+}
+
+/* Phones on their side: less height, so everything tucks in a little. */
+@media (orientation: landscape) and (max-height: 440px) {
+  .menu-column { top: calc(20px + var(--safe-t)); }
+  .menu .wordmark { font-size: 56px; }
+  .tagline { margin-top: 8px; }
+  .menu-nav { margin-top: 14px; }
+  .menu-play { height: 46px; font-size: 36px; }
+  .menu-rule { margin: 6px 0 4px; }
+  .menu-item { height: 38px; font-size: 20px; }
+  .menu-version { bottom: calc(14px + var(--safe-b)); }
+  .menu-status { bottom: calc(20px + var(--safe-b)); }
+  .pause-card { padding: 18px 32px 18px 24px; }
+  .pause-title { font-size: 36px; margin-bottom: 6px; }
+  .pause .menu-item { height: 42px; font-size: 24px; }
 }
 
 /* Panels: Settings, What's new, Feedback ------------------------------------- */
@@ -353,6 +371,70 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .changes-added .change-mark { color: var(--orange); }
 .changes-improved .change-mark { color: var(--steel); }
 .changes-fixed .change-mark { color: var(--sand); }
+
+.controls-section + .controls-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.controls-section h3 { margin: 0 0 12px; font-family: var(--font-menu); font-weight: 700; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bone); }
+.controls-list { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 10px 18px; margin: 0; }
+.controls-list dt { display: flex; flex-wrap: wrap; gap: 5px; }
+.controls-list dd { margin: 0; color: var(--sand); }
+.key {
+  min-width: 30px;
+  padding: 3px 8px 2px;
+  border: 1px solid rgba(239, 231, 214, 0.22);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: rgba(239, 231, 214, 0.05);
+  font-family: var(--font-menu);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--bone);
+  white-space: nowrap;
+}
+.key-arrow { display: inline-grid; place-items: center; height: 27px; padding: 0 6px; }
+.key-touch { border-bottom-width: 1px; border-radius: 14px; padding: 3px 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+
+.feedback-form { display: flex; flex-direction: column; gap: 16px; }
+.feedback-form .form-intro { margin: 0; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.text-input, .text-area {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid rgba(239, 231, 214, 0.18);
+  border-radius: 6px;
+  background: rgba(239, 231, 214, 0.04);
+  color: var(--bone);
+  font: 500 16px/1.45 var(--font-text); /* 16px stops phones zooming in */
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+.text-area { min-height: 120px; resize: vertical; }
+.text-input::placeholder, .text-area::placeholder { color: var(--muted); opacity: 0.8; }
+.text-input:focus, .text-area:focus { outline: none; border-color: var(--orange); background: rgba(239, 231, 214, 0.07); }
+.char-count { align-self: flex-end; margin-top: -2px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.form-status { margin: 0 !important; font-size: 15px; color: var(--sand); }
+.form-status.error { color: #FF9A66; }
+.button-primary:disabled { opacity: 0.55; cursor: default; }
+.button-quiet {
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid rgba(239, 231, 214, 0.22);
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--font-menu);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bone-dim);
+  cursor: pointer;
+}
+.button-quiet:hover { border-color: rgba(239, 231, 214, 0.45); color: var(--bone); }
+.thanks-title { margin: 6px 0 8px !important; font-family: var(--font-logo); font-weight: 800; font-size: 40px; line-height: 1; color: var(--bone); }
 
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
@@ -475,39 +557,83 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   }
 }
 
-/* Touch controls ----------------------------------------------------------- */
+/* Touch controls: steer anywhere on the left half, pedals on the right,
+   buttons along the top. Sized for thumbs (48px and up). */
 
 .touch-controls { position: fixed; inset: 0; z-index: 12; }
-.touch-pad {
+.touch-steer-zone { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; pointer-events: auto; touch-action: none; }
+.touch-steer-hint {
   position: absolute;
-  bottom: calc(16px + var(--safe-b));
-  height: min(48dvh, 230px);
-  border: 1px solid rgba(239, 231, 214, 0.12);
-  border-radius: 20px;
-  background: rgba(13, 11, 9, 0.2);
-  touch-action: none;
-  pointer-events: auto;
-  transition: background 0.15s ease;
+  left: calc(26px + var(--safe-l));
+  bottom: calc(24px + var(--safe-b));
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 58px;
+  padding: 0 22px;
+  border: 1px solid rgba(239, 231, 214, 0.14);
+  border-radius: 29px;
+  background: rgba(13, 11, 9, 0.3);
+  font-family: var(--font-menu);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--sand);
+  transition: opacity 0.2s ease;
 }
-.touch-pad.active { background: rgba(13, 11, 9, 0.32); }
-.touch-steer { left: calc(16px + var(--safe-l)); width: min(40vw, 320px); }
-.touch-throttle { right: calc(16px + var(--safe-r)); width: min(24vw, 190px); }
-.touch-label { position: absolute; top: 10px; left: 0; right: 0; font-family: var(--font-menu); font-weight: 700; font-size: 12px; letter-spacing: 0.2em; text-align: center; text-transform: uppercase; color: var(--sand); opacity: 0.8; }
+.touch-arrow { font-size: 26px; line-height: 1; letter-spacing: 0; color: var(--bone); }
+.touch-steer-zone.active .touch-steer-hint { opacity: 0; }
+.touch-ring {
+  position: absolute;
+  width: 176px;
+  height: 66px;
+  margin: -33px 0 0 -88px;
+  border: 1px solid rgba(239, 231, 214, 0.24);
+  border-radius: 33px;
+  background: rgba(13, 11, 9, 0.34);
+}
 .touch-knob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 62px;
-  height: 62px;
-  margin: -31px 0 0 -31px;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
   border: 3px solid var(--orange);
   border-radius: 50%;
-  background: rgba(239, 231, 214, 0.88);
+  background: rgba(239, 231, 214, 0.92);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-  transition: transform 0.12s var(--ease-out);
 }
-.touch-pad.active .touch-knob { transition: none; }
-.touch-buttons { position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); display: flex; gap: 10px; pointer-events: auto; }
+.touch-pedal {
+  position: absolute;
+  bottom: calc(20px + var(--safe-b));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid rgba(239, 231, 214, 0.16);
+  border-radius: 18px;
+  background-color: rgba(13, 11, 9, 0.44);
+  background-image: repeating-linear-gradient(0deg, rgba(239, 231, 214, 0.05) 0 2px, transparent 2px 11px);
+  color: var(--bone);
+  font-family: var(--font-menu);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.16em;
+  pointer-events: auto;
+  touch-action: none;
+  transition: background-color 0.08s ease, color 0.08s ease, transform 0.08s ease;
+}
+.touch-pedal svg { width: 26px; height: 26px; }
+.touch-pedal-label { padding-left: 0.16em; }
+.touch-go { right: calc(20px + var(--safe-r)); width: 94px; height: min(54dvh, 180px); }
+.touch-brake { right: calc(126px + var(--safe-r)); width: 86px; height: min(38dvh, 126px); }
+.touch-pedal.active { transform: scale(0.96); }
+.touch-go.active { border-color: var(--orange); background-color: var(--orange); color: var(--graphite); }
+.touch-brake.active { border-color: var(--bone); background-color: var(--bone); color: var(--graphite); }
+.touch-buttons { position: absolute; top: calc(12px + var(--safe-t)); right: calc(14px + var(--safe-r)); display: flex; gap: 10px; pointer-events: auto; }
 .touch-button {
   display: grid;
   place-items: center;

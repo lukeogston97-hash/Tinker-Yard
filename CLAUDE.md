@@ -1,6 +1,6 @@
 # Tinkeryard: notes for Claude
 
-Luke's game (RustyBolt Labs). A persistent, 24/7 multiplayer RC sandbox in the browser: one backyard map that everyone shares, builds on and expands. A fresh start from the Unity version (0.2.1 on itch.io): browser versions start at 0.0.1.
+Luke's game (RustyBolt Labs). A persistent, 24/7 multiplayer RC sandbox in the browser: one backyard map that everyone shares, builds on and expands. A fresh start from the old Unity version: browser versions start at 0.0.1.
 
 Read `docs/DESIGN.md` (what Luke decided) and `docs/ARCHITECTURE.md` (how the code fits together) before changing anything big.
 
@@ -10,6 +10,7 @@ Read `docs/DESIGN.md` (what Luke decided) and `docs/ARCHITECTURE.md` (how the co
 - Ask before building anything big or ambiguous; small fixes can just be done.
 - After every fix or change, give him the test link: https://tinker-yard.pages.dev/test/ (Pages project `tinker-yard`, publishing the `site/` folder; the separate `tinker-yard` Worker is kept for the yard server).
 - He tests on his PC (keyboard) and his phone (touch). Both must work.
+- Feedback from players lands in the `tinkeryard` D1 database (table `feedback`); read it with the Cloudflare D1 tools when he asks.
 - Commit or push only when he asks (building an agreed change counts).
 
 ## Run, check, release
@@ -24,8 +25,9 @@ Read `docs/DESIGN.md` (what Luke decided) and `docs/ARCHITECTURE.md` (how the co
 
 - No bundler, no build step: plain ES modules with JSDoc types, loaded through the import map in `site/test/index.html`. Keep it that way.
 - Game code is in `site/test/game/`. `sim/` and `config/` never import three.js or touch the DOM. The same simulation will run on the yard server in stage 2.
-- Content is data. Vehicles in `config/vehicles.js`, props in `config/props.js` (physics) plus a builder in `render/props.js` (looks), the map in `config/yard.js`, graphics presets in `config/quality.js`, keys in `config/controls.js`, game-wide settings in `config/game.js`. Adding a buggy colour or a prop should not need engine changes.
+- Content is data. Vehicles in `config/vehicles.js`, props in `config/props/` (physics, one file per group) plus a builder in `render/props/` (looks), the map in `config/yard.js`, surfaces (grip, sound, dust) in `config/surfaces.js`, graphics presets in `config/quality.js`, keys in `config/controls.js`, game-wide settings in `config/game.js`. Adding a buggy colour or a prop should not need engine changes.
 - The game talks to the yard only through a `Session` (`session/Session.js`). Today that is `LocalSession`; stage 2 adds an online one. Don't reach around it.
+- Server code lives in `server/` (plain JS with JSDoc types, tested in Node); `functions/` only maps routes to it (Cloudflare Pages Functions, one `onRequestPost` style export per file). `wrangler.toml` holds the Pages settings and the D1 binding; table definitions are in `db/`.
 - Everything static gets merged by `render/batch.js` at load. Mark anything that moves on its own with `userData.noBatch = true`.
 - Every test build bumps `VERSION` in `site/test/game/version.js` and adds an entry at the top of `site/test/game/data/changelog.js` in the house format: `added` (+), `improved` (~), `fixed` (-). A test checks they match.
 - Player settings are versioned (`core/Settings.js`): if the stored shape changes, bump `SETTINGS_SCHEMA` and migrate.

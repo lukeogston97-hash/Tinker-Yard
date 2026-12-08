@@ -123,3 +123,45 @@ test('snapshots round-trip', () => {
   assert.ok(pa && pb && Math.hypot(pa.x - pb.x, pa.y - pb.y, pa.z - pb.z) < 1e-6);
   assert.equal(b.tick, a.tick);
 });
+
+test('loose props settle without sinking, wandering off or rattling', () => {
+  const sim = new Simulation(RAPIER, YARD);
+  run(sim, 5);
+  /** @type {import('../site/test/game/sim/PhysicsWorld.js').Impact[]} */
+  const knocks = [];
+  sim.on('impact', (k) => knocks.push(k));
+  run(sim, 2);
+  const { x0, x1, z0, z1 } = YARD.bounds;
+  for (const p of sim.props.values()) {
+    const t = p.body.translation();
+    const ground = sim.terrain.heightAt(t.x, t.z);
+    assert.ok(t.y > ground - 0.05, `${p.id} sank into the ground (${t.y.toFixed(2)} below ${ground.toFixed(2)})`);
+    assert.ok(t.x > x0 && t.x < x1 && t.z > z0 && t.z < z1, `${p.id} left the yard`);
+    const v = p.body.linvel();
+    assert.ok(Math.hypot(v.x, v.y, v.z) < 0.1, `${p.id} is still moving`);
+  }
+  assert.equal(knocks.length, 0, `a settled yard is quiet (${knocks.length} knocks)`);
+});
+
+test('a crash is reported as a knock, with where, how hard and what was hit', () => {
+  const yard = {
+    ...YARD,
+    props: [{ type: 'fence', pos: /** @type {[number, number, number]} */ ([3, 0, 0]), yaw: Math.PI / 2, params: { length: 4 } }],
+    vehicles: [{ type: 'buggy', livery: 'orange', pos: /** @type {[number, number, number]} */ ([0, 0, 0]), yaw: 0 }],
+  };
+  const sim = new Simulation(RAPIER, yard);
+  /** @type {import('../site/test/game/sim/PhysicsWorld.js').Impact[]} */
+  const knocks = [];
+  sim.on('impact', (k) => knocks.push(k));
+  run(sim, 1);
+  assert.equal(knocks.length, 0, 'settling onto the wheels is not a knock');
+  const car = sim.join('p1');
+  sim.setControls('p1', { throttle: 1 });
+  run(sim, 2);
+  const hit = knocks.find((k) => k.a === car.id || k.b === car.id);
+  assert.ok(hit, 'driving into the fence knocks');
+  assert.ok(hit.impulse > 2, `a proper thump (${hit.impulse.toFixed(2)} N s)`);
+  assert.ok(Math.abs(hit.x - 3) < 0.4, `at the fence (x ${hit.x.toFixed(2)})`);
+  assert.ok([hit.surfaceA, hit.surfaceB].includes('steel'), 'the fence is steel');
+  assert.ok(knocks.length < 6, `one crash, not a stream of knocks (${knocks.length})`);
+});

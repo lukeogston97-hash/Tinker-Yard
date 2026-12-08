@@ -1,8 +1,12 @@
-// Draws the yard: the ground from the simulation's heightfield, every placed
-// prop, the loose props (moved by physics) and some neighbourhood beyond the fence.
+// Draws the yard: the ground from the simulation's heightfield, grass, every
+// placed prop, the loose props (moved by physics) and the neighbourhood beyond
+// the fence. Everything that never moves is merged into a few big meshes.
 import * as THREE from 'three';
-import { buildProp } from './props.js';
-import { batchStatic, NO_BATCH } from './batch.js';
+import { buildProp } from './props/index.js';
+import { foliageBlob } from './props/foliage.js';
+import { batchStatic } from './batch.js';
+import { LooseProps } from './LooseProps.js';
+import { buildGrass } from './grass.js';
 import { rng } from '../core/math.js';
 
 /**
@@ -51,18 +55,11 @@ export class YardView {
       this.group.add(obj);
       if (s.typeKey === 'shed') this.shed = obj;
     }
-    /** @type {{ prop: import('../sim/Prop.js').Prop, obj: THREE.Object3D }[]} */
-    this.loose = [...sim.props.values()].map((prop) => {
-      const obj = new THREE.Group();
-      const look = buildProp(prop.typeKey, prop.params, ctx);
-      batchStatic(look);
-      obj.add(look);
-      obj.userData[NO_BATCH] = true; // moved by physics every frame
-      this.group.add(obj);
-      return { prop, obj };
-    });
+    const grass = buildGrass(sim, materials, detail);
+    if (grass) this.group.add(grass);
     this.group.add(this.#surroundings(sim.yard.surroundings, materials, detail));
     batchStatic(this.group); // everything that never moves: a few draws instead of hundreds
+    this.loose = new LooseProps(sim.props.values(), scene, ctx);
   }
 
   /** @param {Simulation} sim @param {Materials} materials */
@@ -113,15 +110,21 @@ export class YardView {
     const group = new THREE.Group();
     group.name = 'surroundings';
     const r = rng(404);
-    const blob = new THREE.IcosahedronGeometry(1, detail === 'low' ? 2 : 3); // round silhouettes against the sky
+    const foliage = materials.get('foliage');
+    let seed = 0;
     for (const [x, z, size, height] of surroundings.trees) {
-      // a tree is two or three overlapping crowns
-      const crowns = detail === 'low' ? 1 : 2 + Math.round(r());
+      // a tree is two or three overlapping crowns on a trunk
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, height, 8), materials.get('bark'));
+      trunk.position.set(x, height / 2, z);
+      group.add(trunk);
+      const crowns = detail === 'low' ? 2 : 5 + Math.round(r() * 2);
       for (let c = 0; c < crowns; c++) {
-        const s = size * (c === 0 ? 1 : 0.6 + r() * 0.3);
-        const crown = new THREE.Mesh(blob, materials.get(r() < 0.5 ? 'leaves' : 'leavesLight'));
-        crown.scale.set(s, s * (0.75 + r() * 0.3), s);
-        crown.position.set(x + (c ? (r() - 0.5) * size * 1.4 : 0), height + (c ? (r() - 0.3) * size * 0.8 : 0), z + (c ? (r() - 0.5) * size * 1.4 : 0));
+        const s = size * (c === 0 ? 0.75 : 0.4 + r() * 0.25);
+        const a = r() * Math.PI * 2, out = c === 0 ? 0 : size * (0.45 + r() * 0.3);
+        const crown = new THREE.Mesh(foliageBlob(seed++, 'distant', detail === 'low' ? 2 : 3), foliage);
+        crown.scale.set(s, s * (0.8 + r() * 0.3), s);
+        crown.position.set(x + Math.cos(a) * out, height + (c === 0 ? 0 : (r() - 0.35) * size * 0.9), z + Math.sin(a) * out);
+        crown.rotation.y = r() * Math.PI;
         group.add(crown);
       }
     }
@@ -137,6 +140,6 @@ export class YardView {
 
   /** @param {number} alpha blend between the last two physics steps */
   update(alpha) {
-    for (const { prop, obj } of this.loose) applyPose(obj, prop.prev, prop.curr, alpha);
+    this.loose.update(alpha);
   }
 }

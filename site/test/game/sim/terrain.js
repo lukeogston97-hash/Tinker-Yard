@@ -1,7 +1,10 @@
-// The yard's ground as a heightfield: gently bumpy lawn plus a dirt patch with
-// rollers, a table top and mounds. Built the same way everywhere from the
-// yard config and a seed, so every player (and later the server) agrees on it.
+// The yard's ground as a heightfield: gently bumpy lawn plus a dirt track with
+// rollers, a table top, a banked berm and mounds. Built the same way everywhere
+// from the yard config and a seed, so every player (and later the server)
+// agrees on it.
 import { valueNoise, fbm, smoothstep, clamp } from '../core/math.js';
+
+const TAU = Math.PI * 2;
 
 /**
  * @typedef {import('../config/yard.js').DirtFeature} DirtFeature
@@ -15,8 +18,25 @@ import { valueNoise, fbm, smoothstep, clamp } from '../core/math.js';
  * }} Terrain
  */
 
+/**
+ * A banked turn: a ring sector that rises towards its outside edge, then falls
+ * away behind. Fades in and out at both ends of the arc.
+ * @param {Extract<DirtFeature, { kind: 'berm' }>} f @param {number} x @param {number} z
+ */
+function bermHeight(f, x, z) {
+  const dx = x - f.x, dz = z - f.z;
+  const r = Math.hypot(dx, dz);
+  const across = r - f.radius, hw = f.width / 2;
+  if (across < -hw || across > hw + 0.6) return 0;
+  const a = (((Math.atan2(dz, dx) - f.from) % TAU) + TAU) % TAU; // angle into the arc
+  const inside = a <= f.sweep ? Math.min(a, f.sweep - a) * r : -Math.min(a - f.sweep, TAU - a) * r; // metres from the nearest end
+  const rise = smoothstep(-hw, hw, across) * (1 - smoothstep(hw, hw + 0.6, across));
+  return f.height * rise * smoothstep(-0.2, 0.9, inside);
+}
+
 /** Height contributed by one dirt feature at a world point. @param {DirtFeature} f @param {number} x @param {number} z */
 function featureHeight(f, x, z) {
+  if (f.kind === 'berm') return bermHeight(f, x, z);
   const c = Math.cos(f.yaw ?? 0), s = Math.sin(f.yaw ?? 0);
   const dx = x - f.x, dz = z - f.z;
   const u = dx * c - dz * s; // across the feature (local X)

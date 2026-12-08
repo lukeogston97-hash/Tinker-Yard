@@ -48,6 +48,9 @@ export class CameraRig {
     this.heading = new THREE.Vector3(1, 0, 0);
     this.fov = RIGS.menu.fov;
     this.time = 0;
+    /** 0..1, how hard the camera is shaking (dies away by itself) */
+    this.shakeAmount = 0;
+    this.shakeOffset = new THREE.Vector3();
     /** @type {{ active: boolean, t: number, duration: number, fromPos: THREE.Vector3, fromLook: THREE.Vector3, fromFov: number, path: THREE.Vector3[] }} */
     this.flight = { active: false, t: 0, duration: 1, fromPos: new THREE.Vector3(), fromLook: new THREE.Vector3(), fromFov: 50, path: [] };
     this.tmp = { desired: new THREE.Vector3(), lookAt: new THREE.Vector3(), fwd: new THREE.Vector3(), dir: new THREE.Vector3(), origin: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
@@ -82,6 +85,12 @@ export class CameraRig {
     this.mode = mode === 'menu' ? 'chase' : mode;
     this.heading.set(1, 0, 0).applyQuaternion(target.quaternion).setY(0).normalize();
     if (!duration) this.#snap();
+  }
+
+  /** A jolt from a crash. @param {number} amount 0..1 */
+  shake(amount) {
+    if (this.mode === 'menu') return;
+    this.shakeAmount = Math.min(1, Math.max(this.shakeAmount, amount));
   }
 
   /** True while flying between shots. */
@@ -130,6 +139,15 @@ export class CameraRig {
       if (f.t >= 1) f.active = false;
     }
     this.camera.position.copy(pos);
+    if (this.shakeAmount > 0.002) {
+      // a few out-of-step wobbles read as a jolt rather than a vibration
+      const t = this.time * 38, k = this.shakeAmount * this.shakeAmount * 0.035;
+      this.shakeOffset.set(Math.sin(t * 1.13) + Math.sin(t * 2.71) * 0.4, Math.sin(t * 1.57 + 1.1), Math.sin(t * 0.97 + 2.3) + Math.sin(t * 2.19) * 0.4).multiplyScalar(k);
+      this.camera.position.add(this.shakeOffset);
+      this.shakeAmount *= Math.exp(-7 * dt);
+    } else {
+      this.shakeAmount = 0;
+    }
     this.camera.lookAt(look);
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;

@@ -57,6 +57,12 @@ export class Graphics {
     this.dofWanted = false;
     this.dofFocus = 1.25;
     this.time = 0;
+    /** Share of the preset's resolution in use; drops while frames are slow (see #adapt). */
+    this.scale = 1;
+    this.frameTime = 1 / 60;
+    this.settle = 3; // seconds before judging the frame rate (shaders compiling, textures uploading)
+    /** Automated browsers (tests, screenshots) keep full resolution. */
+    this.adaptive = !navigator.webdriver;
     window.addEventListener('resize', () => this.resize());
   }
 
@@ -71,8 +77,37 @@ export class Graphics {
   setQuality(quality) {
     this.quality = quality;
     this.renderer.shadowMap.enabled = quality.shadows;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.pixelRatioCap));
+    this.scale = 1;
+    this.settle = 3;
+    this.renderer.setPixelRatio(this.#pixelRatio());
     this.#buildComposer();
+    this.resize();
+  }
+
+  #pixelRatio() {
+    const cap = this.quality?.pixelRatioCap ?? 1;
+    return Math.min(window.devicePixelRatio || 1, cap) * this.scale;
+  }
+
+  /**
+   * Keeps the game smooth on slower devices: renders fewer pixels while the
+   * frame rate is low, and more again when there's headroom.
+   * @param {number} dt
+   */
+  #adapt(dt) {
+    if (!this.adaptive || dt <= 0) return;
+    if (dt >= 0.1) return; // a stall (tab switch, loading), not the steady rate
+    this.frameTime += (dt - this.frameTime) * 0.04;
+    this.settle -= dt;
+    if (this.settle > 0) return;
+    const fps = 1 / this.frameTime;
+    let next = this.scale;
+    if (fps < 47) next = Math.max(0.6, this.scale - 0.1);
+    else if (fps > 57 && this.scale < 1) next = Math.min(1, this.scale + 0.1);
+    if (next === this.scale) return;
+    this.scale = next;
+    this.settle = 2.5;
+    this.renderer.setPixelRatio(this.#pixelRatio());
     this.resize();
   }
 
@@ -137,6 +172,7 @@ export class Graphics {
   /** @param {number} dt */
   render(dt) {
     if (!this.scene || !this.camera) return;
+    this.#adapt(dt);
     this.renderer.info.reset();
     this.time += dt;
     if (this.grade) /** @type {any} */ (this.grade.uniforms).time.value = this.time % 100;

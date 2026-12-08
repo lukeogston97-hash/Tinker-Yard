@@ -4,14 +4,14 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { SHED } from '../config/props.js';
+import { SHED } from '../config/props/index.js';
 import { LIVERIES } from '../config/vehicles.js';
 import { createDisplayBuggy, createWheel } from './models/buggy.js';
 import { boxUVsInMetres } from './materials.js';
 import * as TX from './textures.js';
 import { rng, valueNoise, fbm } from '../core/math.js';
 
-/** @typedef {import('./props.js').BuildContext} BuildContext */
+/** @typedef {import('./props/index.js').BuildContext} BuildContext */
 
 /** Where the display buggy sits on the bench, and its heading (shed frame). */
 export const BENCH_BUGGY = { pos: new THREE.Vector3(1.06, SHED.bench.top + 0.003, -1.72), yaw: -2.88 };

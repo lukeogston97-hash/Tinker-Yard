@@ -1,10 +1,20 @@
-// The three menu panels. Each owns its content; Panel provides the frame.
+// The menu panels: Settings, Controls, What's new and Feedback. Each owns its
+// content; Panel provides the frame.
 import { Panel } from './Panel.js';
 import { h, ARROW } from './dom.js';
 import { QUALITY_PRESETS } from '../config/quality.js';
+import { KEYBOARD_HELP, TOUCH_HELP } from '../config/controls.js';
+import { GAME } from '../config/game.js';
 import { CHANGELOG } from '../data/changelog.js';
 
-/** @typedef {import('../core/Settings.js').Settings} Settings */
+/**
+ * @typedef {import('../core/Settings.js').Settings} Settings
+ * @typedef {{ version: string, channel: string, device: string, quality: string, screen: string, player: string }} FeedbackInfo
+ */
+
+const arrowKey = (/** @type {number} */ turn) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(${turn}deg)"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`;
+/** @type {Record<string, string>} key caps drawn as arrows */
+const ARROW_KEYS = { Up: arrowKey(0), Right: arrowKey(90), Down: arrowKey(180), Left: arrowKey(270) };
 
 /**
  * Row of mutually exclusive buttons bound to one setting.
@@ -65,19 +75,133 @@ export class WhatsNewPanel extends Panel {
   }
 }
 
-export class FeedbackPanel extends Panel {
-  /** @param {HTMLElement} parent @param {string} url */
-  constructor(parent, url) {
-    super(parent, 'Feedback');
-    this.url = url;
+export class ControlsPanel extends Panel {
+  /** @param {HTMLElement} parent @param {boolean} touch list the touch controls first */
+  constructor(parent, touch) {
+    super(parent, 'Controls');
+    this.touch = touch;
   }
 
   render() {
-    this.body.replaceChildren(
-      h('p', { text: 'Found a bug or got an idea for the yard? In-game feedback is coming with the online yard.' }),
-      h('p', { text: 'Until then, leave a comment on the Tinkeryard page on itch.io.' }),
-      h('a', { class: 'button-primary', href: this.url, target: '_blank', rel: 'noopener' }, 'Open itch.io', h('span', { html: ARROW })),
+    const keyboard = h('section', { class: 'controls-section' },
+      h('h3', { text: 'Keyboard' }),
+      h('dl', { class: 'controls-list' }, ...KEYBOARD_HELP.flatMap(([keys, what]) => [
+        h('dt', {}, ...keys.map((k) => (ARROW_KEYS[k]
+          ? h('kbd', { class: 'key key-arrow', 'aria-label': `${k} arrow`, html: ARROW_KEYS[k] })
+          : h('kbd', { class: 'key', text: k })))),
+        h('dd', { text: what }),
+      ])),
     );
+    const touch = h('section', { class: 'controls-section' },
+      h('h3', { text: 'Touch' }),
+      h('dl', { class: 'controls-list' }, ...TOUCH_HELP.flatMap(([where, what]) => [
+        h('dt', {}, h('span', { class: 'key key-touch', text: where })),
+        h('dd', { text: what }),
+      ])),
+    );
+    this.body.replaceChildren(...(this.touch ? [touch, keyboard] : [keyboard, touch]));
+  }
+}
+
+export class FeedbackPanel extends Panel {
+  /** @param {HTMLElement} parent @param {() => FeedbackInfo} info details sent along with the message */
+  constructor(parent, info) {
+    super(parent, 'Feedback');
+    this.info = info;
+    /** Kept if the panel is closed half way through writing. */
+    this.draft = { kind: 'idea', message: '', contact: '' };
+    this.sending = false;
+  }
+
+  render() {
+    const draft = this.draft;
+    const kinds = [['bug', 'Bug'], ['idea', 'Idea'], ['other', 'Other']].map(([value, text]) => h('button', {
+      type: 'button', class: 'seg-option', text, 'aria-pressed': String(draft.kind === value),
+      on: { click: () => { draft.kind = value; for (const b of kinds) b.setAttribute('aria-pressed', String(b === kinds[['bug', 'idea', 'other'].indexOf(value)])); } },
+    }));
+    const message = h('textarea', {
+      class: 'text-area', id: 'feedback-message', rows: '5', maxlength: '2000', required: true,
+      placeholder: 'What happened, or what would make the yard better?',
+      on: { input: () => { draft.message = message.value; count.textContent = `${message.value.length} / 2000`; } },
+    });
+    message.value = draft.message;
+    const count = h('span', { class: 'char-count', text: `${draft.message.length} / 2000` });
+    const contact = h('input', {
+      class: 'text-input', id: 'feedback-contact', type: 'text', maxlength: '120', autocomplete: 'name',
+      placeholder: 'So we can reply (optional)',
+      on: { input: () => { draft.contact = contact.value; } },
+    });
+    contact.value = draft.contact;
+    // Hidden from people; bots fill it in and get politely ignored.
+    const website = h('input', { class: 'hp', type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
+    const status = h('p', { class: 'form-status', role: 'status', 'aria-live': 'polite' });
+    const send = h('button', { class: 'button-primary', type: 'submit' }, 'Send', h('span', { html: ARROW }));
+
+    const form = h('form', {
+      class: 'feedback-form', novalidate: true,
+      on: {
+        submit: async (/** @type {Event} */ e) => {
+          e.preventDefault();
+          if (this.sending) return;
+          if (draft.message.trim().length < 3) {
+            status.textContent = 'Write a little more first.';
+            status.classList.add('error');
+            message.focus();
+            return;
+          }
+          this.sending = true;
+          send.disabled = true;
+          status.classList.remove('error');
+          status.textContent = 'Sending...';
+          const result = await this.#send(website.value);
+          this.sending = false;
+          send.disabled = false;
+          if (result.ok) {
+            this.draft = { kind: 'idea', message: '', contact: draft.contact };
+            this.#thanks();
+          } else {
+            status.textContent = result.message;
+            status.classList.add('error');
+          }
+        },
+      },
+    },
+      h('p', { class: 'form-intro', text: 'Found a bug or got an idea for the yard? It goes straight to the workshop.' }),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Kind of feedback' }, ...kinds),
+      h('div', { class: 'field' }, h('label', { class: 'setting-label', for: 'feedback-message', text: 'Message' }), message, count),
+      h('div', { class: 'field' }, h('label', { class: 'setting-label', for: 'feedback-contact', text: 'Name or email' }), contact),
+      website,
+      h('div', { class: 'form-foot' }, send, status),
+    );
+    this.body.replaceChildren(form);
+  }
+
+  /** @param {string} website the hidden field @returns {Promise<{ ok: boolean, message: string }>} */
+  async #send(website) {
+    try {
+      const response = await fetch(GAME.feedbackEndpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...this.draft, website, info: this.info() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.ok) return { ok: true, message: '' };
+      return { ok: false, message: typeof data.message === 'string' && response.status < 500 ? data.message : 'It did not send. Try again in a minute.' };
+    } catch {
+      return { ok: false, message: 'It did not send. Check your connection and try again.' };
+    }
+  }
+
+  #thanks() {
+    this.body.replaceChildren(h('div', { class: 'thanks' },
+      h('p', { class: 'thanks-title', text: 'Thanks!' }),
+      h('p', { text: 'Your message is in the workshop.' }),
+      h('div', { class: 'form-foot' },
+        h('button', { class: 'button-primary', type: 'button', text: 'Done', on: { click: () => this.close() } }),
+        h('button', { class: 'button-quiet', type: 'button', text: 'Send another', on: { click: () => this.render() } }),
+      ),
+    ));
+    /** @type {HTMLButtonElement | null} */ (this.body.querySelector('.button-primary'))?.focus({ preventScroll: true });
   }
 }
 

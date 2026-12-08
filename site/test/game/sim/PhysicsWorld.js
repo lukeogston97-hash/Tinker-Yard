@@ -9,11 +9,31 @@ import { GRAVITY } from '../config/vehicles.js';
  * @typedef {import('@dimforge/rapier3d-compat').World} RWorld
  * @typedef {import('@dimforge/rapier3d-compat').RigidBody} RBody
  * @typedef {import('@dimforge/rapier3d-compat').Collider} RCollider
- * @typedef {import('../config/props.js').Shape} Shape
+ * @typedef {import('../config/props/index.js').Shape} Shape
  * @typedef {import('./terrain.js').Terrain} Terrain
  * @typedef {{ pos: [number, number, number], yaw?: number }} Transform
- * @typedef {{ dynamic?: boolean, mass?: number, friction?: number, restitution?: number, surface?: string }} BodyOptions
+ * @typedef {{ dynamic?: boolean, mass?: number, friction?: number, restitution?: number, surface?: string,
+ *             damping?: [number, number] }} BodyOptions
+ * @typedef {{
+ *   x: number, y: number, z: number,
+ *   impulse: number,
+ *   a: string | null, b: string | null,
+ *   surfaceA: string, surfaceB: string,
+ * }} Impact a knock between two colliders: where (world metres), how hard (newton seconds),
+ *   who (vehicle or prop ids, null for the ground and fixed things) and what they're made of
  */
+
+/**
+ * Force (newtons) that counts as a knock for something this heavy: a few times
+ * its own weight, so resting and rolling never count but a bump does.
+ * @param {number} mass kg
+ */
+export const knockThreshold = (mass) => Math.max(15, mass * GRAVITY * 5);
+
+/** One knock per pair of colliders in this long, however much they rattle. */
+const KNOCK_COOLDOWN = 0.1;
+/** A pair already touching only knocks again if the force jumps by this much. */
+const KNOCK_JUMP = 1.8;
 
 export class PhysicsWorld {
   /**
@@ -27,6 +47,12 @@ export class PhysicsWorld {
     this.world.timestep = timestep;
     /** @type {Map<number, string | ((x: number, z: number) => string)>} collider handle -> surface */
     this.surfaces = new Map();
+    /** @type {Map<number, string>} collider handle -> id of the vehicle or prop it belongs to */
+    this.owners = new Map();
+    this.events = new R.EventQueue(true);
+    /** @type {Map<string, { step: number, force: number, knocked: number }>} pairs pressing together */
+    this.contacts = new Map();
+    this.steps = 0;
   }
 
   /** @param {Terrain} terrain */
@@ -52,8 +78,9 @@ export class PhysicsWorld {
     const R = this.R;
     const rotation = quatFromYaw(transform.yaw ?? 0);
     const [x, y, z] = transform.pos;
+    const [linear, angular] = options.damping ?? [0.15, 0.3];
     const bodyDesc = options.dynamic
-      ? R.RigidBodyDesc.dynamic().setLinearDamping(0.15).setAngularDamping(0.3)
+      ? R.RigidBodyDesc.dynamic().setLinearDamping(linear).setAngularDamping(angular)
       : R.RigidBodyDesc.fixed();
     const body = this.world.createRigidBody(bodyDesc.setTranslation(x, y, z).setRotation(rotation));
     const massEach = options.dynamic && options.mass ? options.mass / shapes.length : 0;
@@ -65,7 +92,7 @@ export class PhysicsWorld {
       desc.setFriction(options.friction ?? 0.7).setRestitution(options.restitution ?? 0.1);
       if (massEach) desc.setMass(massEach);
       const collider = this.world.createCollider(desc, body);
-      this.surfaces.set(collider.handle, options.surface ?? DEFAULT_SURFACE);
+      this.surfaces.set(collider.handle, shape.surface ?? options.surface ?? DEFAULT_SURFACE);
       colliders.push(collider);
     }
     return { body, colliders };
@@ -73,8 +100,59 @@ export class PhysicsWorld {
 
   /** Removes a body and its colliders. @param {RBody} body */
   removeBody(body) {
-    for (let i = 0; i < body.numColliders(); i++) this.surfaces.delete(body.collider(i).handle);
+    for (let i = 0; i < body.numColliders(); i++) {
+      this.surfaces.delete(body.collider(i).handle);
+      this.owners.delete(body.collider(i).handle);
+    }
     this.world.removeRigidBody(body);
+  }
+
+  /**
+   * Reports knocks on this collider harder than `threshold` newtons (see drainImpacts).
+   * @param {RCollider} collider @param {string} owner id of its vehicle or prop @param {number} threshold
+   */
+  watch(collider, owner, threshold) {
+    collider.setActiveEvents(this.R.ActiveEvents.CONTACT_FORCE_EVENTS);
+    collider.setContactForceEventThreshold(threshold);
+    this.owners.set(collider.handle, owner);
+  }
+
+  /**
+   * Hands over the knocks from the last step: contacts that start or jump hard,
+   * not ones that just stay pressed (a buggy parked against a wall).
+   * @param {(impact: Impact) => void} report
+   */
+  drainImpacts(report) {
+    const dt = this.world.timestep;
+    const step = this.steps;
+    const cooldown = Math.round(KNOCK_COOLDOWN / dt);
+    this.events.drainContactForceEvents((e) => {
+      const h1 = e.collider1(), h2 = e.collider2();
+      const force = e.totalForceMagnitude();
+      const key = h1 < h2 ? `${h1}:${h2}` : `${h2}:${h1}`;
+      let pair = this.contacts.get(key);
+      const knock = !pair || pair.step < step - 1 || force > pair.force * KNOCK_JUMP;
+      if (!pair) this.contacts.set(key, (pair = { step, force, knocked: -Infinity }));
+      pair.step = step;
+      pair.force = force;
+      if (!knock || step - pair.knocked < cooldown) return;
+      pair.knocked = step;
+      const c1 = this.world.getCollider(h1), c2 = this.world.getCollider(h2);
+      if (!c1 || !c2) return;
+      /** @type {{ x: number, y: number, z: number } | null} */
+      let point = null;
+      this.world.contactPair(c1, c2, (manifold) => {
+        if (!point && manifold.numSolverContacts() > 0) point = manifold.solverContactPoint(0);
+      });
+      const at = point ?? (this.owners.has(h1) ? c1 : c2).translation();
+      report({
+        x: at.x, y: at.y, z: at.z,
+        impulse: force * dt,
+        a: this.owners.get(h1) ?? null, b: this.owners.get(h2) ?? null,
+        surfaceA: this.surfaceAt(c1, at), surfaceB: this.surfaceAt(c2, at),
+      });
+    });
+    if (step % 240 === 0) for (const [key, pair] of this.contacts) if (pair.step < step - 240) this.contacts.delete(key);
   }
 
   /** @param {Shape} shape */
@@ -85,6 +163,7 @@ export class PhysicsWorld {
       case 'box': desc = R.ColliderDesc.cuboid(...shape.half); break;
       case 'cylinder': desc = R.ColliderDesc.cylinder(shape.halfHeight, shape.radius); break;
       case 'cone': desc = R.ColliderDesc.cone(shape.halfHeight, shape.radius); break;
+      case 'capsule': desc = R.ColliderDesc.capsule(shape.halfHeight, shape.radius); break;
       case 'ball': desc = R.ColliderDesc.ball(shape.radius); break;
       case 'hull': desc = R.ColliderDesc.convexHull(new Float32Array(shape.points)); break;
       default: return null;
@@ -123,7 +202,8 @@ export class PhysicsWorld {
   }
 
   step() {
-    this.world.step();
+    this.world.step(this.events);
+    this.steps++;
   }
 
   /** Composes a local placement with a parent transform. @param {Transform} parent @param {Transform} local @returns {Transform} */

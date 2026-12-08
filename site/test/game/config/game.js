@@ -3,8 +3,8 @@
 /** @typedef {'chase' | 'far' | 'bumper'} DriveCamera */
 
 export const GAME = {
-  /** Where the Feedback panel sends people until in-game feedback arrives. */
-  feedbackUrl: 'https://rustybolt-labs.itch.io/tinkeryard',
+  /** Where the Feedback panel sends messages (functions/api/feedback.js). */
+  feedbackEndpoint: '/api/feedback',
 
   /** V (or the camera button) cycles through these, in this order. */
   cameras: /** @type {DriveCamera[]} */ (['chase', 'far', 'bumper']),

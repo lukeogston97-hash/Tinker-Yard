@@ -24,7 +24,7 @@ import { AudioEngine } from '../audio/AudioEngine.js';
 import { h } from '../ui/dom.js';
 import { Menu } from '../ui/Menu.js';
 import { Hud } from '../ui/Hud.js';
-import { SettingsPanel, WhatsNewPanel, FeedbackPanel } from '../ui/panels.js';
+import { SettingsPanel, ControlsPanel, WhatsNewPanel, FeedbackPanel } from '../ui/panels.js';
 import { VERSION, channelFor } from '../version.js';
 
 /**
@@ -35,6 +35,7 @@ import { VERSION, channelFor } from '../version.js';
  * @typedef {import('../sim/Vehicle.js').Controls} Controls
  * @typedef {import('../config/controls.js').ActionKey} ActionKey
  * @typedef {import('../config/game.js').DriveCamera} DriveCamera
+ * @typedef {import('../sim/PhysicsWorld.js').Impact} Impact
  */
 
 const CAMERA_NAMES = { chase: 'Chase', far: 'Far', bumper: 'Bumper' };
@@ -130,6 +131,8 @@ export class App {
     this.audio = new AudioEngine();
     this.audio.setVolume(this.settings.get('volume'));
     this.motor = this.audio.createMotor();
+    this.tyres = this.audio.createTyres();
+    this.right = new THREE.Vector3();
     this.menu = new Menu(this.ui, {
       onPlay: () => this.play(),
       onSettings: () => this.panels.settings.open(),
@@ -145,14 +148,23 @@ export class App {
     this.hud = new Hud(this.ui, {
       touch: this.touch,
       onResume: () => this.resume(),
+      onControls: () => this.panels.controls.open(),
       onSettings: () => this.panels.settings.open(),
       onMainMenu: () => this.toMenu(),
     });
     this.hud.setFpsVisible(this.settings.get('showFps'));
     this.panels = {
       settings: new SettingsPanel(this.ui, this.settings, () => this.recommended),
+      controls: new ControlsPanel(this.ui, this.touch),
       whatsNew: new WhatsNewPanel(this.ui),
-      feedback: new FeedbackPanel(this.ui, GAME.feedbackUrl),
+      feedback: new FeedbackPanel(this.ui, () => ({
+        version: VERSION,
+        channel: channelFor(location.pathname),
+        device: this.touch ? 'touch' : 'desktop',
+        quality: resolveQuality(this.settings.get('quality'), this.recommended),
+        screen: `${window.screen.width}x${window.screen.height}`,
+        player: playerId(),
+      })),
     };
     this.#wire();
   }
@@ -170,6 +182,7 @@ export class App {
 
   #wire() {
     this.input.on('action', (action) => this.#onAction(action));
+    this.world.on('impact', (impact) => this.#onImpact(impact));
     this.settings.on('change', ({ key, value }) => {
       if (key === 'quality') this.#applyQuality();
       else if (key === 'volume') this.audio.setVolume(value);
@@ -292,7 +305,7 @@ export class App {
     const controls = this.input.update(dt);
     if (this.state === 'playing') this.session.setControls(controls);
     const alpha = this.session.update(dt);
-    this.view.update(alpha, dt);
+    this.view.update(alpha, dt, this.camera.position);
     this.rig.update(dt);
     this.#aimShadows();
     this.view.env.follow(this.camera.position);
@@ -316,15 +329,23 @@ export class App {
     env.focus(view ? view.root.position : this.rig.look, this.quality.shadowRange);
   }
 
-  /** Speedo, motor sound and the flip hint for the buggy you're in. @param {Controls} controls */
+  /** Speedo, motor and tyre sounds, and the flip hint for the buggy you're in. @param {Controls} controls */
   #updateDriving(controls) {
     const vehicle = this.state === 'menu' ? undefined : this.session.vehicle();
     const driving = this.state === 'playing' && vehicle;
     if (driving) {
       this.motor.update(Math.min(1, Math.abs(vehicle.speed) / vehicle.type.drive.topSpeed), controls.throttle);
+      const touching = vehicle.wheels.filter((w) => w.contact);
+      this.tyres.update({
+        speed: vehicle.speed,
+        slide: vehicle.slide,
+        surface: touching[0]?.surface ?? 'grass',
+        grounded: touching.length / vehicle.wheels.length,
+      });
       this.motorOn = true;
     } else if (this.motorOn) {
       this.motor.silence();
+      this.tyres.silence();
       this.motorOn = false;
     }
     if (!vehicle) return;
@@ -334,6 +355,18 @@ export class App {
       this.hud.toast(this.touch ? 'Flipped? Tap the reset button' : 'Flipped? Press R to reset', 3000);
     } else if (!vehicle.needsReset && vehicle.upright > 0.9) {
       this.flipHinted = false;
+    }
+  }
+
+  /** A knock you hear where it happened, and a jolt if it was your buggy. @param {Impact} impact */
+  #onImpact(impact) {
+    this.right.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    this.audio.knock(impact, this.camera.position, this.right);
+    const mine = this.state === 'playing' ? this.session.vehicle()?.id : undefined;
+    if (!mine || (impact.a !== mine && impact.b !== mine)) return;
+    this.rig.shake(Math.min(1, impact.impulse / 9));
+    if (this.touch && impact.impulse > 4) {
+      try { navigator.vibrate?.(Math.round(Math.min(45, impact.impulse * 3))); } catch { /* not allowed here */ }
     }
   }
 

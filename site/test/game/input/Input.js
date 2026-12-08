@@ -36,17 +36,18 @@ export class Input extends Emitter {
   update(dt) {
     if (!this.active) return this.controls;
     const k = this.keyboard.read();
-    const t = this.touch?.read() ?? { throttle: 0, steer: 0, brake: 0 };
+    const t = this.touch?.read();
     const c = this.controls;
-    if (t.steer !== 0 || t.throttle !== 0) {
-      c.steer = t.steer;
-      c.throttle = t.throttle;
+    if (this.touch?.steering && t) {
+      c.steer = t.steer; // a thumb is already analogue
     } else {
       const rate = k.steer === 0 || Math.sign(k.steer) !== Math.sign(c.steer) ? STEER_OUT : STEER_IN;
       c.steer = approach(c.steer, k.steer, rate * dt);
-      c.throttle = approach(c.throttle, k.throttle, THROTTLE_RATE * dt);
     }
-    c.brake = Math.max(k.brake, t.brake);
+    // Keys and pedals are on or off, so the motor is eased in and out for both.
+    const throttle = t && t.throttle !== 0 ? t.throttle : k.throttle;
+    c.throttle = approach(c.throttle, throttle, THROTTLE_RATE * dt);
+    c.brake = Math.max(k.brake, t?.brake ?? 0);
     return c;
   }
 }

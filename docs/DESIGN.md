@@ -12,7 +12,9 @@ What Luke has decided. Change these only when he does.
 - Everything stays as players left it: parked buggies, moved objects (pallets, bricks, cones), tyre ruts in the dirt, and things players build.
 - No sign-in and no link codes. A device gets a random player id.
 - PC uses the keyboard, phones use on-screen touch controls. No controller support for now.
-- Main menu: Play, Settings, What's new, Feedback.
+- Touch controls work like an RC transmitter: slide a thumb anywhere on the left half to steer, hold GO or BRAKE (brake, then reverse) on the right, small buttons top right for switch buggy, camera, reset and menu.
+- Main menu: Play, Settings, What's new, Feedback. In-game menu: Resume, Controls, Settings, Main menu.
+- Feedback is written in the game and sent straight to Luke (saved on Cloudflare); there are no outside pages.
 - Look: clean realistic, leaning towards Trophy RC.
 - Hosting: Cloudflare, on the free plan while testing, upgraded when needed.
 - Versions start again for the browser build: 0.0.1 is the first (the Unity build reached 0.2.1). Major.Minor.Patch, 1.0.0 is the full game.
@@ -21,7 +23,7 @@ What Luke has decided. Change these only when he does.
 
 ## Branding
 
-- Style: rugged workshop. Wordmark only, no icon.
+- Style: rugged workshop. Wordmark only; the browser tab and home screen icon use the stencil T from it.
 - Wordmark: TINKERYARD in Big Shoulders Stencil, weight 800.
 - Menus and labels: Big Shoulders. Body text: Barlow.
 - Colours: workshop orange #FF6A13, bone #EFE7D6, graphite #0D0B09 and #14110E, timber #9B6A3C, steel #8E959C.
@@ -30,7 +32,10 @@ What Luke has decided. Change these only when he does.
 
 ## The Backyard
 
-- House along the south fence with a patio. Colorbond fences on the other sides, hedges along the west and north fences.
+- 32 x 26 m inside the fences, with room to drive between everything.
+- House along the south fence with a patio, BBQ, outdoor table, wheelie bins and a rainwater tank. Colorbond fences on the other sides, hedges along the west and north fences.
 - Tinker shed in the south-east corner, roller door facing west across the lawn, concrete apron outside with the four buggies parked on it (orange, blue, green, yellow).
-- Dirt patch in the north-west with rollers, a table top and mounds. Lawn in the middle with ramps, a Hills Hoist, a gum tree, cones, bricks and a ball.
+- Dirt track in the north-west with rollers, a berm, a table top and mounds.
+- Lawn in the middle: ramps, a table top, a quarter pipe, concrete pipes, tyre stacks, a Hills Hoist, a trampoline, a sandpit, gum trees and a lemon tree. Along the east side: veggie bed, dog kennel, woodpile, brick pallet and a boat on its trailer.
+- Loose things to knock about: cones, bricks, planks, a soccer ball, a footy, tennis balls, boxes, buckets, chairs, an esky, a jerry can, wheelie bins and old tyres.
 - Sunset sits in the north-west for the menu shot through the shed door; daytime sun is high in the north, as it would be in Darwin.

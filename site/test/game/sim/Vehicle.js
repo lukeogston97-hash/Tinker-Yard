@@ -4,13 +4,15 @@ import { clamp, lerp, approach } from '../core/math.js';
 import { quatFromYaw, rotate, yawOf } from '../core/quat.js';
 import { restRideHeight } from '../config/vehicles.js';
 import { SURFACES } from '../config/surfaces.js';
+import { knockThreshold } from './PhysicsWorld.js';
 
 /**
  * @typedef {import('./PhysicsWorld.js').PhysicsWorld} PhysicsWorld
  * @typedef {import('../config/vehicles.js').VehicleType} VehicleType
  * @typedef {{ throttle: number, steer: number, brake: number }} Controls
  *   throttle -1..1 (negative brakes, then reverses), steer -1 (left) .. 1 (right), brake 0..1
- * @typedef {{ steer: number, spin: number, suspension: number, contact: boolean, surface: string }} WheelState
+ * @typedef {{ steer: number, spin: number, suspension: number, contact: boolean, surface: string,
+ *             point: { x: number, y: number, z: number } }} WheelState where it touches the ground, in world metres
  * @typedef {{ id: string, type: string, livery: string, driver: string | null, spare?: boolean,
  *             p: number[], q: number[], v: number[], w: number[] }} VehicleSnapshot
  */
@@ -47,7 +49,10 @@ export class Vehicle {
     /** @type {Controls} */
     this.controls = { ...NO_CONTROLS };
     this.steerAngle = 0;
+    /** m/s forwards (negative in reverse) */
     this.speed = 0;
+    /** m/s sideways, positive to the right: how hard it's sliding */
+    this.slide = 0;
     this.upright = 1;
     this.stuckTime = 0;
 
@@ -72,6 +77,7 @@ export class Vehicle {
       const desc = R.ColliderDesc.cuboid(...c.half).setTranslation(...c.pos).setDensity(0).setFriction(0.35).setRestitution(0.15);
       const collider = physics.world.createCollider(desc, this.body);
       physics.surfaces.set(collider.handle, 'plastic');
+      physics.watch(collider, id, knockThreshold(type.mass));
     }
 
     const ctrl = physics.world.createVehicleController(this.body);
@@ -90,7 +96,7 @@ export class Vehicle {
     this.controller = ctrl;
 
     /** @type {WheelState[]} */
-    this.wheels = type.wheels.map(() => ({ steer: 0, spin: 0, suspension: w.restLength, contact: false, surface: 'grass' }));
+    this.wheels = type.wheels.map(() => ({ steer: 0, spin: 0, suspension: w.restLength, contact: false, surface: 'grass', point: { x: 0, y: 0, z: 0 } }));
     /** Last two simulated poses [x, y, z, qx, qy, qz, qw], for smooth rendering. */
     this.prev = new Float64Array(7);
     this.curr = new Float64Array(7);
@@ -148,11 +154,17 @@ export class Vehicle {
       ws.contact = ctrl.wheelIsInContact(i);
       if (ws.contact) {
         const point = ctrl.wheelContactPoint(i);
-        if (point) ws.surface = this.physics.surfaceAt(ctrl.wheelGroundObject(i), point);
+        if (point) {
+          ws.surface = this.physics.surfaceAt(ctrl.wheelGroundObject(i), point);
+          ws.point.x = point.x; ws.point.y = point.y; ws.point.z = point.z;
+        }
       }
     }
 
-    this.upright = rotate(this.body.rotation(), { x: 0, y: 1, z: 0 }).y;
+    const q = this.body.rotation(), v = this.body.linvel();
+    const right = rotate(q, { x: 0, y: 0, z: 1 });
+    this.slide = v.x * right.x + v.y * right.y + v.z * right.z;
+    this.upright = rotate(q, { x: 0, y: 1, z: 0 }).y;
     this.stuckTime = this.upright < 0.35 && Math.abs(speed) < 0.6 ? this.stuckTime + dt : 0;
   }
 

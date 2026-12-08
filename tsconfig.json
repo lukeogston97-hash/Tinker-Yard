@@ -15,6 +15,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["site/test/game/**/*.js", "tests/**/*.mjs", "tools/**/*.mjs"],
+  "include": ["site/test/game/**/*.js", "functions/**/*.js", "server/**/*.js", "tests/**/*.mjs", "tools/**/*.mjs"],
   "exclude": ["site/test/game/vendor/**", "node_modules"]
 }

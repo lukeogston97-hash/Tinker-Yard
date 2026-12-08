@@ -10,7 +10,7 @@ const MS_TO = { kmh: 3.6, mph: 2.23694 };
 export class Hud {
   /**
    * @param {HTMLElement} parent
-   * @param {{ touch: boolean, onResume: () => void, onSettings: () => void, onMainMenu: () => void }} opts
+   * @param {{ touch: boolean, onResume: () => void, onControls: () => void, onSettings: () => void, onMainMenu: () => void }} opts
    */
   constructor(parent, opts) {
     this.vehicle = h('div', { class: 'tape hud-vehicle' });
@@ -24,6 +24,7 @@ export class Hud {
       h('div', { class: 'pause-card' },
         h('h2', { class: 'pause-title', text: 'MENU' }),
         h('button', { class: 'menu-item pause-resume', type: 'button', text: 'Resume', on: { click: opts.onResume } }),
+        h('button', { class: 'menu-item', type: 'button', text: 'Controls', on: { click: opts.onControls } }),
         h('button', { class: 'menu-item', type: 'button', text: 'Settings', on: { click: opts.onSettings } }),
         h('button', { class: 'menu-item', type: 'button', text: 'Main menu', on: { click: opts.onMainMenu } }),
       ),

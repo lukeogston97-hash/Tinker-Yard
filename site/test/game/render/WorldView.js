@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { Environment } from './Environment.js';
 import { YardView } from './YardView.js';
 import { VehicleView } from './VehicleView.js';
+import { Dust } from './Dust.js';
 import { BENCH_BUGGY } from './shed.js';
 import { buildSunGlints } from './menuDressing.js';
+import { QUALITY_PRESETS } from '../config/quality.js';
 
 /**
  * @typedef {import('../sim/Simulation.js').Simulation} Simulation
@@ -34,12 +36,14 @@ export class WorldView {
     scene.add(this.vehicleLayer);
     this.glints = buildSunGlints(world.yard.menuShot.glints);
     scene.add(this.glints);
+    this.dust = new Dust(scene, QUALITY_PRESETS[detail].particles);
     /** @type {Map<string, VehicleView>} */
     this.vehicles = new Map();
     for (const v of world.vehicles.values()) this.#add(v);
     this.unsubscribe = [
       world.on('vehicleAdded', (v) => this.#add(v)),
       world.on('vehicleRemoved', (v) => this.#remove(v)),
+      world.on('impact', (k) => this.dust.fromImpact(k)),
     ];
   }
 
@@ -84,10 +88,16 @@ export class WorldView {
     this.glints.visible = on;
   }
 
-  /** @param {number} alpha blend between the last two physics steps @param {number} dt real seconds */
-  update(alpha, dt) {
+  /**
+   * @param {number} alpha blend between the last two physics steps
+   * @param {number} dt real seconds
+   * @param {THREE.Vector3} eye where the camera is (effects far away are skipped)
+   */
+  update(alpha, dt, eye) {
     this.yard.update(alpha);
     for (const view of this.vehicles.values()) view.update(alpha);
+    this.dust.fromTyres(this.world.vehicles.values(), dt, eye);
+    this.dust.update(dt);
     this.env.update(dt);
   }
 

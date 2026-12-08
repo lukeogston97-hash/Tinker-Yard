@@ -6,7 +6,7 @@ import { PhysicsWorld } from './PhysicsWorld.js';
 import { buildTerrain } from './terrain.js';
 import { Vehicle } from './Vehicle.js';
 import { Prop } from './Prop.js';
-import { PROP_TYPES } from '../config/props.js';
+import { PROP_TYPES } from '../config/props/index.js';
 import { VEHICLE_TYPES, LIVERIES } from '../config/vehicles.js';
 
 /**
@@ -20,6 +20,7 @@ import { VEHICLE_TYPES, LIVERIES } from '../config/vehicles.js';
  *   vehicleAdded: Vehicle,
  *   vehicleRemoved: Vehicle,
  *   driverChanged: { vehicle: Vehicle, playerId: string | null },
+ *   impact: import('./PhysicsWorld.js').Impact,
  * }} SimulationEvents
  * @typedef {{ tickRate?: number, spareIdleSeconds?: number }} SimulationOptions
  */
@@ -31,19 +32,19 @@ export const TICK_RATE = 120;
 export const SPARE_IDLE_SECONDS = 90;
 
 /**
- * Slabs the lawn must sit flush against.
+ * Where the lawn is levelled so slabs, paths and the sandpit sit flush.
  * @param {YardConfig} yard
  * @returns {import('./terrain.js').Rect[]}
  */
 function flatAreas(yard) {
-  return yard.props
-    .filter((p) => p.type === 'slab')
-    .map((p) => {
-      const [w, d] = p.params?.size ?? [4, 3];
-      const turned = Math.abs(Math.sin(p.yaw ?? 0)) > 0.7;
-      const hx = (turned ? d : w) / 2, hz = (turned ? w : d) / 2;
-      return { x0: p.pos[0] - hx, x1: p.pos[0] + hx, z0: p.pos[2] - hz, z1: p.pos[2] + hz };
-    });
+  return yard.props.flatMap((p) => {
+    const footprint = PROP_TYPES[p.type]?.footprint;
+    if (!footprint) return [];
+    const [w, d] = footprint(p.params ?? {});
+    const turned = Math.abs(Math.sin(p.yaw ?? 0)) > 0.7;
+    const hx = (turned ? d : w) / 2, hz = (turned ? w : d) / 2;
+    return [{ x0: p.pos[0] - hx, x1: p.pos[0] + hx, z0: p.pos[2] - hz, z1: p.pos[2] + hz }];
+  });
 }
 
 /** @extends {Emitter<SimulationEvents>} */
@@ -131,6 +132,7 @@ export class Simulation extends Emitter {
     this.tick++;
     for (const v of this.vehicles.values()) v.capture();
     for (const p of this.props.values()) p.capture();
+    this.physics.drainImpacts((impact) => this.emit('impact', impact));
     this.#tidySpares();
   }
 

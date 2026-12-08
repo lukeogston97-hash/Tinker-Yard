@@ -1,8 +1,10 @@
-// A loose object in the yard that the physics moves around (cones, bricks, the footy).
+// A loose object in the yard that the physics moves around (cones, bricks,
+// balls, bins, boxes). Asleep while still, so dozens cost next to nothing.
+import { knockThreshold } from './PhysicsWorld.js';
 
 /**
  * @typedef {import('./PhysicsWorld.js').PhysicsWorld} PhysicsWorld
- * @typedef {import('../config/props.js').PropType} PropType
+ * @typedef {import('../config/props/index.js').PropType} PropType
  * @typedef {{ id: string, type: string, p: number[], q: number[], v: number[], w: number[] }} PropSnapshot
  */
 
@@ -16,14 +18,16 @@ export class Prop {
     this.id = spec.id;
     this.typeKey = spec.typeKey;
     this.params = spec.params ?? {};
-    const { body } = physics.addBody(spec.type.shapes(this.params), { pos: spec.pos, yaw: spec.yaw }, {
+    const { body, colliders } = physics.addBody(spec.type.shapes(this.params), { pos: spec.pos, yaw: spec.yaw }, {
       dynamic: true,
       mass: spec.type.mass,
       friction: spec.type.friction,
       restitution: spec.type.restitution,
       surface: spec.type.surface,
+      damping: spec.type.damping,
     });
     this.body = body;
+    for (const collider of colliders) physics.watch(collider, this.id, knockThreshold(spec.type.mass ?? 1));
     this.prev = new Float64Array(7);
     this.curr = new Float64Array(7);
     this.capture();

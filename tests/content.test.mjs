@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { YARD } from '../site/test/game/config/yard.js';
-import { PROP_TYPES } from '../site/test/game/config/props.js';
+import { PROP_TYPES } from '../site/test/game/config/props/index.js';
 import { VEHICLE_TYPES, LIVERIES } from '../site/test/game/config/vehicles.js';
 import { QUALITY_PRESETS } from '../site/test/game/config/quality.js';
 import { GAME } from '../site/test/game/config/game.js';
@@ -10,6 +10,8 @@ import { Simulation } from '../site/test/game/sim/Simulation.js';
 import { LocalSession } from '../site/test/game/session/LocalSession.js';
 import { playerId, hasUnseenNews, markNewsSeen } from '../site/test/game/core/identity.js';
 import { mixPresets } from '../site/test/game/render/Environment.js';
+import { hasLook } from '../site/test/game/render/props/index.js';
+import { SURFACES } from '../site/test/game/config/surfaces.js';
 
 await RAPIER.init();
 
@@ -21,6 +23,25 @@ test('every placed prop and parked vehicle refers to something that exists', () 
   for (const v of YARD.vehicles) {
     assert.ok(VEHICLE_TYPES[v.type], `unknown vehicle type ${v.type}`);
     assert.ok(LIVERIES[v.livery], `unknown livery ${v.livery}`);
+  }
+});
+
+test('every prop type has a look, a known surface and sensible physics', () => {
+  for (const [key, type] of Object.entries(PROP_TYPES)) {
+    assert.ok(hasLook(key), `${key} has no builder in render/props/`);
+    if (type.surface) assert.ok(SURFACES[type.surface], `${key} is made of unknown surface ${type.surface}`);
+    for (const shape of type.shapes({})) {
+      if (shape.surface) assert.ok(SURFACES[shape.surface], `${key} has a part made of unknown surface ${shape.surface}`);
+    }
+    if (type.dynamic) assert.ok(type.mass && type.mass > 0 && type.mass < 50, `${key} needs a real mass in kg`);
+  }
+});
+
+test('every surface has grip, a sound and believable dust', () => {
+  for (const [key, s] of Object.entries(SURFACES)) {
+    assert.ok(s.grip > 0 && s.side > 0, `${key} grip`);
+    assert.ok(['soft', 'wood', 'metal', 'plastic', 'rubber', 'hard'].includes(s.sound), `${key} sound`);
+    if (s.dust) assert.ok(s.dust.amount > 0 && s.dust.amount <= 1, `${key} dust amount`);
   }
 });
 

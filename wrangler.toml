@@ -1,0 +1,11 @@
+# Cloudflare Pages settings for the tinker-yard project.
+# The website is the site/ folder as it is (no build step). The functions/
+# folder adds the small server API (feedback), with the D1 database below.
+name = "tinker-yard"
+pages_build_output_dir = "./site"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tinkeryard"
+database_id = "00a28771-490f-400e-b973-83a9fd3e29a4"

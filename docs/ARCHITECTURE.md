@@ -8,7 +8,7 @@ The game runs in the browser with no download and no build step. Three.js draws 
   config/ (data)
      |
   sim/  Simulation ── PhysicsWorld (Rapier) ── Vehicle, Prop, terrain
-     |        events: vehicleAdded, vehicleRemoved, driverChanged
+     |        events: vehicleAdded, vehicleRemoved, driverChanged, impact
   session/  Session (LocalSession now, OnlineSession in stage 2)
      |
   app/App ── render/ (WorldView, CameraRig, Graphics)
@@ -26,7 +26,8 @@ The game runs in the browser with no download and no build step. Three.js draws 
 2. The session takes the controls and advances the simulation in fixed 1/120 s steps (`core/FixedStep.js`), returning how far we are between the last two steps.
 3. Views place every buggy and loose prop between their last two physics poses (smooth at any frame rate).
 4. `CameraRig` follows the buggy (chase, far or bumper), or holds the menu shot in the shed. Flights between shots bend through the roller door so the camera never passes through the bench.
-5. The shadow area follows the action, the sky follows the camera, the motor sound follows the speed, and `Graphics` renders (with post effects on Medium and High).
+5. Tyres on dirt, sand and grass kick up dust (`render/Dust.js`), and every knock the simulation reports plays a sound where it happened; your own crashes also jolt the camera (and buzz phones that can).
+6. The shadow area follows the action, the sky follows the camera, the motor and tyre sounds follow the speed and surface, and `Graphics` renders (with post effects on Medium and High), lowering the resolution a little if frames get slow.
 
 ## Content is data
 
@@ -34,28 +35,37 @@ The game runs in the browser with no download and no build step. Three.js draws 
 | --- | --- | --- |
 | Vehicles | `config/vehicles.js` (mass, wheels, suspension, motor, steering) | `render/models/` (one builder per `model`) |
 | Liveries | `config/vehicles.js` `LIVERIES` | painted from the livery colours |
-| Props | `config/props.js` (shapes, mass, surface) | `render/props.js` (one builder per type) |
+| Props | `config/props/` (shapes, mass, surface; structures, garden, play, loose) | `render/props/` (one builder per type, same groups) |
 | The map | `config/yard.js` (ground, dirt, placements, parked buggies, spawn points, surroundings, menu shot, lighting) | |
-| Ground grip | `config/surfaces.js` | `render/materials.js` |
+| Surfaces | `config/surfaces.js` (grip, knock sound, dust colour) | `render/materials.js`, `audio/AudioEngine.js` |
 | Graphics levels | `config/quality.js` | |
 | Keys and hints | `config/controls.js` | |
-| Game-wide | `config/game.js` (camera order, transition times, feedback link) | |
+| Game-wide | `config/game.js` (camera order, transition times, feedback address) | |
 
-Add a prop: give it shapes in `config/props.js`, a builder in `render/props.js`, then place it in `config/yard.js`. Add a buggy colour: one line in `LIVERIES`. Add a vehicle type: an entry in `VEHICLE_TYPES` plus a model builder.
+Add a prop: give it shapes in the right file in `config/props/`, a builder in the matching file in `render/props/`, then place it in `config/yard.js`. A test checks every prop type has a look. Add a buggy colour: one line in `LIVERIES`. Add a vehicle type: an entry in `VEHICLE_TYPES` plus a model builder.
 
 ## Physics notes
 
 - Real scale: a 1.9 kg buggy, 56 mm wheels. Rapier's ray-cast vehicle controller handles suspension and tyre grip; grip changes per surface under each wheel.
-- Static props are fixed bodies built from simple shapes. Loose props (cones, bricks, the ball) are dynamic bodies.
+- Static props are fixed bodies built from simple shapes (boxes, cylinders, capsules, balls, convex hulls). Loose props are dynamic bodies with real masses, from a 58 g tennis ball to an 11 kg wheelie bin.
+- Knocks: vehicle and loose prop colliders report contact forces above a few times their own weight. `PhysicsWorld.drainImpacts` turns those into one `impact` event per knock (where, how hard in newton seconds, who, which surfaces), ignoring things that just stay pressed together. Sounds, dust puffs and camera jolts all hang off that one event, and online it will come from the server the same way.
 - The lawn is a heightfield generated from `config/yard.js` (seeded noise, dirt features), flattened under slabs.
 - Collisions between buggies are ordinary rigid-body contacts, so crashes behave the same whether the other buggy is parked or driven by another player.
 
 ## Drawing performance
 
 - Models are built from many small parts because that is easy to edit. `render/batch.js` merges every part that never moves on its own and shares a material into one mesh at load: about 650 meshes become about 180, and the shadow and post passes shrink with them.
-- Anything that moves by itself is marked `userData.noBatch` (loose props, wheel spinners).
+- Anything that moves by itself is marked `userData.noBatch` (wheel spinners, dust). Loose props are drawn as instanced meshes, one per prop kind and material (`render/LooseProps.js`), and the grass tufts are one instanced mesh (`render/grass.js`).
+- Dust is one point cloud with a fixed budget per quality level.
+- If frames get slow, `Graphics` drops the resolution in steps (down to 60%) and raises it again when there's headroom.
 - Quality presets (`config/quality.js`) decide pixel ratio, shadows, bloom, ambient occlusion and the menu's depth of field. Auto picks one from the device. Low is one pass with no post effects, for older phones.
 - Textures are drawn on canvases at load (`render/textures.js`): no image downloads, and the size follows the quality level.
+
+## Feedback
+
+- The Feedback panel posts to `/api/feedback`, a Cloudflare Pages Function in `functions/api/feedback.js` that hands over to `server/feedback.js`. It checks the message, ignores bots (a hidden field), limits each network to 12 messages a day (stored as a hash, never the address) and saves it in the `tinkeryard` D1 database, table `feedback` (`db/feedback.sql`).
+- Each message carries the game version, test or release, touch or desktop, graphics level, screen size and the random player id, so bugs can be matched up.
+- `wrangler.toml` binds the database as `DB`. `npm run serve` answers `/api/feedback` locally and prints messages instead of saving them.
 
 ## Saved on the device
 
@@ -83,5 +93,6 @@ Add a prop: give it shapes in `config/props.js`, a builder in `render/props.js`,
 ## Tests
 
 - `tests/core.test.mjs`: fixed step, settings and migration, maths, terrain, changelog.
-- `tests/simulation.test.mjs`: parking, driving, braking, Tab switching, spare buggies (added and tidied away), flips and resets, snapshots.
-- `tests/content.test.mjs`: the map's data is consistent (types exist, buggies on the apron, nothing parked inside a wall).
+- `tests/simulation.test.mjs`: parking, driving, braking, Tab switching, spare buggies (added and tidied away), flips and resets, snapshots, loose props settling quietly, crashes reported as knocks.
+- `tests/content.test.mjs`: the map's data is consistent (types exist and have a look, buggies on the apron, nothing parked inside a wall).
+- `tests/feedback.test.mjs`: the feedback API saves good messages and turns away empty, cross-site, bot and over-limit ones.
