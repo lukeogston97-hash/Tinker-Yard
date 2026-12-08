@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FixedStep } from '../test/game/core/FixedStep.js';
-import { Settings, DEFAULT_SETTINGS, SETTINGS_KEY, migrate } from '../test/game/core/Settings.js';
-import { quatFromYaw, rotate, yawOf } from '../test/game/core/quat.js';
-import { buildTerrain } from '../test/game/sim/terrain.js';
-import { YARD } from '../test/game/config/yard.js';
-import { CHANGELOG } from '../test/game/data/changelog.js';
-import { VERSION } from '../test/game/version.js';
+import { FixedStep } from '../site/test/game/core/FixedStep.js';
+import { Settings, DEFAULT_SETTINGS, SETTINGS_KEY, migrate } from '../site/test/game/core/Settings.js';
+import { quatFromYaw, rotate, yawOf } from '../site/test/game/core/quat.js';
+import { buildTerrain } from '../site/test/game/sim/terrain.js';
+import { YARD } from '../site/test/game/config/yard.js';
+import { CHANGELOG } from '../site/test/game/data/changelog.js';
+import { VERSION } from '../site/test/game/version.js';
 
 /** In-memory stand-in for localStorage. */
 function memoryStorage() {

@@ -15,7 +15,7 @@ What Luke has decided. Change these only when he does.
 - Main menu: Play, Settings, What's new, Feedback.
 - Look: clean realistic, leaning towards Trophy RC.
 - Hosting: Cloudflare, on the free plan while testing, upgraded when needed.
-- Versions continue from the Unity build: 0.3.0 is the first browser build. Major.Minor.Patch, 1.0.0 is the full game.
+- Versions start again for the browser build: 0.0.1 is the first (the Unity build reached 0.2.1). Major.Minor.Patch, 1.0.0 is the full game.
 - Release flow: every change goes to the test link first. Luke tests it, then it is released to the main link.
 - What's new uses the house format: + Added, ~ Improved, - Fixed.
 

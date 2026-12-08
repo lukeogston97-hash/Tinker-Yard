@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { Simulation } from '../test/game/sim/Simulation.js';
-import { YARD } from '../test/game/config/yard.js';
+import { Simulation } from '../site/test/game/sim/Simulation.js';
+import { YARD } from '../site/test/game/config/yard.js';
 
 await RAPIER.init();
 

@@ -1,14 +1,13 @@
-// Publishes the test build to the main link: copies test/index.html and
-// test/game/ to the repo root. Run only after Luke has tested and said yes.
+// Publishes the test build to the main link: copies site/test/index.html and
+// site/test/game/ to the site root. Run only after Luke has tested and said yes.
 //   npm run release
 import { cpSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const site = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
 
-rmSync(join(root, 'game'), { recursive: true, force: true });
-cpSync(join(root, 'test', 'game'), join(root, 'game'), { recursive: true });
-const html = readFileSync(join(root, 'test', 'index.html'), 'utf8');
-writeFileSync(join(root, 'index.html'), html);
-console.log('Released test build to the main link. Commit and push to publish.');
+rmSync(join(site, 'game'), { recursive: true, force: true });
+cpSync(join(site, 'test', 'game'), join(site, 'game'), { recursive: true });
+writeFileSync(join(site, 'index.html'), readFileSync(join(site, 'test', 'index.html'), 'utf8'));
+console.log('Released the test build to the main link. Commit and push to publish.');

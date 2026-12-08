@@ -7,8 +7,8 @@
  */
 export const CHANGELOG = [
   {
-    version: '0.3.0',
-    date: '2026-12-08',
+    version: '0.0.1',
+    date: '2026-12-09',
     title: 'Tinkeryard in your browser',
     added: [
       'Rebuilt from the ground up to run in the browser on PC and phone, no download',

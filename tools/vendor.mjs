@@ -1,5 +1,5 @@
 // Copies the third-party files the game needs from node_modules into
-// test/game/vendor, so the site runs with no build step and no CDN.
+// site/test/game/vendor, so the site runs with no build step and no CDN.
 // Run after changing a library version: npm run vendor
 import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const nm = join(root, 'node_modules');
-const out = join(root, 'test', 'game', 'vendor');
+const out = join(root, 'site', 'test', 'game', 'vendor');
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });

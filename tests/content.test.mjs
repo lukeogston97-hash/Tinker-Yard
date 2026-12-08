@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { YARD } from '../test/game/config/yard.js';
-import { PROP_TYPES } from '../test/game/config/props.js';
-import { VEHICLE_TYPES, LIVERIES } from '../test/game/config/vehicles.js';
-import { QUALITY_PRESETS } from '../test/game/config/quality.js';
-import { GAME } from '../test/game/config/game.js';
-import { Simulation } from '../test/game/sim/Simulation.js';
-import { LocalSession } from '../test/game/session/LocalSession.js';
-import { playerId, hasUnseenNews, markNewsSeen } from '../test/game/core/identity.js';
-import { mixPresets } from '../test/game/render/Environment.js';
+import { YARD } from '../site/test/game/config/yard.js';
+import { PROP_TYPES } from '../site/test/game/config/props.js';
+import { VEHICLE_TYPES, LIVERIES } from '../site/test/game/config/vehicles.js';
+import { QUALITY_PRESETS } from '../site/test/game/config/quality.js';
+import { GAME } from '../site/test/game/config/game.js';
+import { Simulation } from '../site/test/game/sim/Simulation.js';
+import { LocalSession } from '../site/test/game/session/LocalSession.js';
+import { playerId, hasUnseenNews, markNewsSeen } from '../site/test/game/core/identity.js';
+import { mixPresets } from '../site/test/game/render/Environment.js';
 
 await RAPIER.init();
 
@@ -82,8 +82,8 @@ test('a device keeps its player id and remembers What\'s new', () => {
   const id = playerId(storage);
   assert.match(id, /^[\w-]{8,64}$/);
   assert.equal(playerId(storage), id);
-  assert.ok(hasUnseenNews('0.3.0', storage));
-  markNewsSeen('0.3.0', storage);
-  assert.ok(!hasUnseenNews('0.3.0', storage));
-  assert.ok(hasUnseenNews('0.3.1', storage));
+  assert.ok(hasUnseenNews('0.0.1', storage));
+  markNewsSeen('0.0.1', storage);
+  assert.ok(!hasUnseenNews('0.0.1', storage));
+  assert.ok(hasUnseenNews('0.0.2', storage));
 });
