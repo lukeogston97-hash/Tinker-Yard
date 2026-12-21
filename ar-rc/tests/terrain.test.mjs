@@ -53,7 +53,7 @@ test('a real wall stops the car', () => {
 });
 
 test('it climbs over a real 5 cm plank lying across its path', () => {
-  const t = setup([{ min: [-0.6, 0, 0.8], max: [0.6, 0.05, 0.95] }], { target: [0, 0, 0.9] });
+  const t = setup([{ min: [-0.6, 0, 0.8], max: [0.6, 0.05, 0.95] }], { target: [0, 0, 0.9], eye: [0, 0.9, 0.1] }); // a small thing, so a close look
   assert.ok(Math.abs(t.map.heightAt(0, 0.87) - 0.05) < 0.012, `plank maps as ${t.map.heightAt(0, 0.87)} m`);
   t.car.input.throttle = 0.5;
   let highest = 0, minUp = 1;

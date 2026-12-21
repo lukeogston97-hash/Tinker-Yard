@@ -55,14 +55,17 @@ export function createOcclusion(stage, { cols = 72, rows = 128 } = {}) {
     mesh,
     get on() { return on; },
     setOn(v) { on = !!v; if (!on) mesh.visible = false; },
-    // Call each AR frame that has depth. at(u, v) -> metres (the depth reader). coarse: use fewer points (slow reader).
-    update(at, coarse = false) {
+    // Call each AR frame that has depth. at(u, v) -> metres (the depth reader). coarse: use fewer
+    // points (slow reader). fix(metres) -> metres: the map's distance correction for this phone,
+    // so the car is hidden by where things really are, not by where the phone first reads them.
+    update(at, coarse = false, fix = null) {
       if (!on) return;
       const stepU = coarse ? 2 : 1, stepV = coarse ? 2 : 1;
       for (let r = 0; r < rows; r += stepV) {
         const v = (r + 0.5) / rows;
         for (let c = 0; c < cols; c += stepU) {
-          const d = at((c + 0.5) / cols, v);
+          const read = at((c + 0.5) / cols, v);
+          const d = fix && read > 0.1 ? fix(read) : read;
           const hv = d > 0.1 && d < 60 ? toHalf(d) : 0;
           const i = c + r * cols;
           data[i] = hv;

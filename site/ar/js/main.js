@@ -21,7 +21,7 @@ import { createOcclusion } from './ar/occlusion.js';
 import { createRecorder } from './ar/recorder.js';
 
 const VERSION = '0.0.1'; // Luke sets the version. Leave it until he says.
-const BUILT = '21 Dec 2026, 11:09'; // update with every push, so the Phone check shows which build a phone has
+const BUILT = '21 Dec 2026, 11:47'; // update with every push, so the Phone check shows which build a phone has
 const DOTS_KEY = 'arrc.dots', HIDE_KEY = 'arrc.hide';
 const SETUP_KEY = 'arrc.setup.v1';
 const SETUP = [
@@ -119,7 +119,7 @@ async function boot() {
       // startAR asks the phone for AR before it waits for anything, so the tap still counts.
       ar = await startAR(stage, hud.el.ui, {
         realMap, occlusion, recorder,
-        recordExtra: () => { const c = game.carState(); return { mode, car: [c.x, c.y, c.z, c.yaw, c.upY].map((v) => +v.toFixed(4)) }; },
+        recordExtra: () => { const c = game.carState(); return { mode, car: [c.x, c.y, c.z, c.yaw, c.upY].map((v) => +v.toFixed(4)), fit: [+realMap.fit.a.toFixed(4), +realMap.fit.b.toFixed(4)] }; },
         onStart() { room?.end(); room = null; game.unplace(); game.clearRocks(); mode = 'scan'; hud.show('scan', { ar: true }); },
         onEnd: onArEnded,
       });
@@ -192,7 +192,7 @@ async function boot() {
         recording = recorder.finish({
           version: VERSION, built: BUILT, when: new Date().toISOString(), phoneCheck: checkText(), setup: { ...game.tune },
           session: { depthUsage: ar?.session.depthUsage, depthDataFormat: ar?.session.depthDataFormat },
-          map: { cell: realMap.cell, top: realMap.top, minHeight: realMap.minHeight, state: { ...realMap.state }, points },
+          map: { cell: realMap.cell, top: realMap.top, minHeight: realMap.minHeight, state: { ...realMap.state }, fit: { ...realMap.fit }, points },
         });
         hud.clearHint('rec');
         hud.toast('Recorded. Leave AR from the menu, then tap Save recording.', 9000);

@@ -16,9 +16,16 @@ export function lookAt(eye, target) {
   return [x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, eye[0], eye[1], eye[2], 1];
 }
 
+// What Luke's phone does to distances (fitted to his recording of 21 Dec 2026): it reads short, and
+// shorter the further away. true = read / (a + b * read), so read = a * true / (1 - b * true).
+export const LUKES_PHONE = { a: 1.048, b: -0.084 };
+export const readsLike = ({ a, b }) => (d) => (a * d) / (1 - b * d);
+
 // boxes: [{ min: [x, y, z], max: [x, y, z] }]. The floor is y = 0.
-// error: { scale, noise, rand } multiplies every reading and adds noise (metres, uniform +/-).
-export function makeScene(boxes, { scale = 1, noise = 0, rand = Math.random } = {}) {
+// error: { scale, distort, noise, noiseGrows, rand }: scale multiplies every reading, distort(d)
+// reshapes it, noise adds scatter (metres, uniform +/-); with noiseGrows the scatter grows with
+// the square of the distance past 1 m, the way a real phone's does.
+export function makeScene(boxes, { scale = 1, distort = null, noise = 0, noiseGrows = false, rand = Math.random } = {}) {
   function rayDistance(o, d) {
     let best = Infinity;
     if (d[1] < -1e-9) best = -o[1] / d[1];
@@ -44,7 +51,8 @@ export function makeScene(boxes, { scale = 1, noise = 0, rand = Math.random } = 
       const d = [m[0] * vx + m[4] * vy + m[8] * vz, m[1] * vx + m[5] * vy + m[9] * vz, m[2] * vx + m[6] * vy + m[10] * vz];
       const t = rayDistance(o, d);
       if (!Number.isFinite(t)) return 0;
-      return t * scale + (noise ? (rand() * 2 - 1) * noise : 0);
+      const read = (distort ? distort(t) : t) * scale;
+      return read + (noise ? (rand() * 2 - 1) * noise * (noiseGrows ? Math.max(1, t * t) : 1) : 0);
     };
   };
 }

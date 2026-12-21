@@ -45,6 +45,7 @@ export function replay({ meta, depth }, { mapOptions = {}, rounds = 1, onFrame }
     reader.begin(info, format);
     const gameFromView = mul(invRigid(f.root), f.view);
     jitter = (jitter * 7.13 + 0.31) % 0.98;
+    if (f.car) map.follow(f.car[0], f.car[2]); // the map's window travels with the car, as in the game
     map.addDepthFrame({ depthAt: reader.at, proj: f.proj, gameFromView, jitterU: jitter, jitterV: (jitter * 3.7) % 0.98 });
     if (onFrame) onFrame(i, f, info, reader, map, gameFromView);
   }
@@ -60,6 +61,7 @@ if (process.argv[1] && process.argv[1].endsWith('replay.mjs')) {
   console.log(meta.phoneCheck.split('\n').map((l) => '  | ' + l).join('\n'));
   const cols = 90, rows = 160;
   const { map, reader, format } = replay(rec, {
+    rounds: Number(process.env.ROUNDS || 1),
     onFrame(i, f, info, rd, mp, g) {
       const vals = []; let zero = 0;
       const pgm = new Uint8Array(cols * rows);
@@ -67,7 +69,7 @@ if (process.argv[1] && process.argv[1].endsWith('replay.mjs')) {
       vals.sort((a, b) => a - b);
       writeFileSync(join(out, `frame_${String(i).padStart(2, '0')}.pgm`), Buffer.concat([Buffer.from(`P5\n${cols} ${rows}\n255\n`), Buffer.from(pgm)]));
       const q = (p) => (vals.length ? vals[Math.floor(p * (vals.length - 1))].toFixed(2) : 'n/a');
-      console.log(`frame ${String(i).padStart(2)}: ${f.w}x${f.h} depth min/median/max ${q(0)}/${q(0.5)}/${q(1)} m, unknown ${(100 * zero / (cols * rows)).toFixed(0)}%, phone at height ${g[13].toFixed(2)} m, read ${rd.mode}, floor points ${mp.state.lastFloor}, correction ${mp.state.scale.toFixed(3)}, map ${mp.state.solidCount} points${f.car ? ', car ' + f.car.slice(0, 3).map((v) => v.toFixed(2)).join(' ') : ''}`);
+      console.log(`frame ${String(i).padStart(2)}: ${f.w}x${f.h} depth min/median/max ${q(0)}/${q(0.5)}/${q(1)} m, unknown ${(100 * zero / (cols * rows)).toFixed(0)}%, phone at height ${g[13].toFixed(2)} m, read ${rd.mode}, floor points ${mp.state.lastFloor}, fit a ${mp.fit.a.toFixed(3)} b ${mp.fit.b.toFixed(3)} (x${mp.state.scale1.toFixed(2)} at 1 m, x${mp.state.scale2.toFixed(2)} at 2 m), map ${mp.state.solidCount} points${f.car ? ', car ' + f.car.slice(0, 3).map((v) => v.toFixed(2)).join(' ') : ''}`);
     },
   });
   const pts = []; map.forEachSolid(0, 0, 9, (x, z, h, tall) => pts.push([+x.toFixed(3), +z.toFixed(3), +h.toFixed(3), tall ? 1 : 0]));

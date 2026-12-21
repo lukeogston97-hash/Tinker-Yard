@@ -92,7 +92,7 @@ export async function startAR(stage, overlayRoot, { onStart, onEnd, realMap, occ
       info.read = reader.mode;
       recorder?.capture(d, view, worldRoot.matrixWorld.elements, recordExtra?.());
       if (!placed) return;
-      if (occlusion) { occlusion.update(reader.at, !reader.fast); info.hiding = occlusion.on ? 'on' : 'switched off'; }
+      if (occlusion) { occlusion.update(reader.at, !reader.fast, realMap ? realMap.correct : null); info.hiding = occlusion.on ? 'on' : 'switched off'; }
       const now = performance.now();
       if (!realMap || now - lastDepthAt < 90) return;
       lastDepthAt = now;
@@ -102,7 +102,7 @@ export async function startAR(stage, overlayRoot, { onStart, onEnd, realMap, occ
         jitterU: Math.random() * 0.98, jitterV: Math.random() * 0.98,
       });
       const st = realMap.state;
-      info.real = st.scaleKnown ? `on, ${st.solidCount} points, distance correction ${st.scale.toFixed(2)}` : 'on, looking for the floor';
+      info.real = st.scaleKnown ? `on, ${st.solidCount} points, distance fix x${st.scale1.toFixed(2)} at 1 m, x${st.scale2.toFixed(2)} at 2 m` : 'on, looking for the floor';
     } catch (e) {
       depthFaults++;
       info.real = `distance data failed (${e?.name || 'error'}: ${e?.message || e})`;

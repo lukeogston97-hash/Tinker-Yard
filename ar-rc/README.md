@@ -19,10 +19,17 @@ Luke's phone game: drive a 1:10 scale RC rock crawler around your real floor thr
 
 His phone (Phone check, 21 Dec 2026): Chrome on Android, AR at 30 fps, hit-test, anchors and the DOM overlay all work, and it gives depth (160x90, cpu-optimized, luminance-alpha). Samsung Internet also reports AR. Use Chrome.
 
+What his phone's depth is like (his test recording of 21 Dec 2026, 11:20, replayed here):
+
+- It reads short, and shorter the further away. true distance = read / (a + b * read), with a about 1.07 and b about -0.10 per metre: a reading of 1 m is really 1.03 m, a reading of 2 m is really 2.3 m.
+- Left alone, that stands a flat floor up as a ramp of 5 to 7 degrees. The first build corrected with one overall factor, so the far floor still rose 10 to 20 cm and the map filled with false points (6,939 on a clear tiled floor, and the car rode 15 cm up on them).
+- With the fitted correction applied to each reading by its own distance, the same six seconds give about 600 points: the cabinet, the far wall, something by his feet and one small thing on the floor. The far wall comes out upright, which the fit never saw, so the model is sound.
+- What is left on a clear floor is 2 to 4 cm of wobble that comes and goes in patches (shiny tiles read far in places), a soft ramp about 25 cm deep at the foot of walls, and nothing thinner than about 5 cm at 1.5 m (chair legs).
+
 ## Where it is up to
 
 - Stage 1 (done): finds the real floor (Chrome on Android), puts the crawler and a rock garden on it, one-thumb driving, hold to move, setup sliders, practice room for any browser.
-- Stage 2 (in progress): real objects. The phone's depth readings (WebXR depth sensing) are folded into a height map of what stands on the floor around the car, and the part near the car is made solid, so it bumps into and climbs real things. Orange dots show what has been picked up, and the car is hidden behind real things that are in front of it. Luke's first try on his phone (21 Dec): "not great, needs to understand depth and scale better". The menu can now record a few seconds of the phone's readings to a file he sends back, to tune on his real rooms (`tools/replay.mjs`). The map is a 6 m window that travels with the car, so there is no edge. Still to do: the ground following steps and slopes and the game re-pinning itself as the player walks (today everything hangs off one anchor and one flat floor, which drifts with distance), true 3D instead of a height map (under and over things), finer detail (try an AI depth model on the camera picture).
+- Stage 2 (in progress): real objects. The phone's depth readings (WebXR depth sensing) are folded into a height map of what stands on the floor around the car, and the part near the car is made solid, so it bumps into and climbs real things. Orange dots show what has been picked up, and the car is hidden behind real things that are in front of it. Luke's first try on his phone (21 Dec): "not great, needs to understand depth and scale better". The menu can record a few seconds of the phone's readings to a file he sends back, to tune on his real rooms (`tools/replay.mjs`). His first recording showed why (see above), and the map now fits and removes his phone's distance error, counts close readings for more than far ones, and believes only bigger things from far away. The map is a 6 m window that travels with the car, so there is no edge. Still to do: the ground following steps and slopes and the game re-pinning itself as the player walks (today everything hangs off one anchor and one flat floor, which drifts with distance), true 3D instead of a height map (under and over things), finer detail (try an AI depth model on the camera picture).
 - Stage 3: iPhone. Safari has no WebXR, so AR there needs another provider behind the same interface (the open 8th Wall engine does camera tracking in iPhone Safari), with depth estimated by an on-device AI model and scaled against the known floor.
 
 How good can it get: a phone measures distance to within a few centimetres, so shoes, steps, table legs and walls are fair game, pebbles are not. Things lower than the "Smallest real object" setting (4 cm by default) are treated as floor.
@@ -40,6 +47,7 @@ npm run shots        # screenshots of the practice room and an emulated AR sessi
 node tools/shot_real.mjs   # emulated AR look-around: what the real-object map picks up, into out/
 node tools/shot_hide.mjs   # emulated AR with phone-style depth: car behind things, and a test recording
 node tools/replay.mjs recording.zip out/replay   # play one of Luke's recordings back through the map
+python3 -I tools/study.py recording.zip          # numpy look at a recording: how far off the floor reads, by distance
 npm run vendor       # re-copy three.js, Rapier and the fonts into site/ar/vendor after a version change
 ```
 
@@ -83,6 +91,10 @@ ar-rc/
 - Rapier: forces added with `addForceAtPoint` also add torque, so clear both (`resetForces` and `resetTorques`) each step.
 - `VERSION` in `js/main.js` is Luke's to set (0.0.1 until he says). Update `BUILT` beside it (date and time in Darwin) with every push, so the Phone check shows which build a phone has.
 - Real objects: `heightmap.js` only learns (it knows nothing about physics or drawing), `terrain.js` only makes the map solid near the car, `realDots.js` only draws it. A new source of depth (the iPhone AI model) just calls `addDepthFrame` the same way `webxr.js` does.
+- The phone's distance error is fitted and removed in one place: `fit` and `correct` in `heightmap.js`. Everything that uses distances takes it from there (the map itself, and `occlusion.js` through `webxr.js`). Do not go back to one overall factor: the error grows with distance, and a single factor leaves the floor standing up as a ramp.
+- The fit only ever uses readings that could be floor: flat, and no higher than a phone could plausibly misplace the floor. A bed or a table top filling the view must never become "the floor" (there is a test).
+- Far readings count for less and can only show bigger things (`sees`, `reach`, `w` in `heightmap.js`); a close look confirms or clears quickly. Tests with small things have to look from close, as a player would.
+- Keep Luke's recordings out of the repo (they are his rooms). Tune against them locally with `tools/replay.mjs`, which moves the map's window with the car exactly as the game does.
 - All depth goes through `depthReader.js`. It reads the raw buffer only after proving, on the phone itself, that this matches the browser's own `getDepthInMeters`. Do not read the buffer anywhere else, and do not sample it in a shader with your own idea of which way round it is: the occlusion texture is filled in view order through the reader for exactly that reason.
 - Test recordings hold depth readings and camera positions only, no camera pictures, and nothing leaves the phone unless Luke saves the file and sends it.
 - The real-object map only lowers a thing when a sight line has passed through where it was. Do not "simplify" that to an average of what is seen: a wall whose top is out of shot would shrink.
