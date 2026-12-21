@@ -15,7 +15,8 @@ export async function arSupport() {
 let askForDepth = true; // dropped for the rest of the visit if a phone refuses the request because of it
 
 // onStart runs as soon as the phone has agreed to AR (before the first AR frame); onEnd when AR is over.
-export async function startAR(stage, overlayRoot, { onStart, onEnd } = {}) {
+// realMap (world/heightmap.js), if given, is filled from the phone's distance readings once the car is placed.
+export async function startAR(stage, overlayRoot, { onStart, onEnd, realMap } = {}) {
   const { renderer, worldRoot } = stage;
   const base = { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'anchors'], domOverlay: { root: overlayRoot } };
   // Depth is only measured and reported for now (menu, Phone check). Real-object collisions will use it.
@@ -43,12 +44,13 @@ export async function startAR(stage, overlayRoot, { onStart, onEnd } = {}) {
   }
 
   const viewWorld = new THREE.Matrix4(), viewProj = new THREE.Matrix4();
-  const hitMatrix = new THREE.Matrix4(), aim = new THREE.Matrix4(), m = new THREE.Matrix4();
+  const hitMatrix = new THREE.Matrix4(), aim = new THREE.Matrix4(), m = new THREE.Matrix4(), gameFromView = new THREE.Matrix4();
   const pos = new THREE.Vector3(), up = new THREE.Vector3(), cam = new THREE.Vector3(), fwd = new THREE.Vector3(), left = new THREE.Vector3(), scl = new THREE.Vector3();
   let hasHit = false, hitIsFloor = false, placed = false, ended = false, frames = 0;
   let anchor = null, anchorOffset = null, wantAnchor = false, placeCount = 0;
+  let lastDepthAt = 0, depthFaults = 0;
   const enabled = () => { try { return session.enabledFeatures ? [...session.enabledFeatures] : null; } catch { return null; } };
-  const info = { features: enabled(), overlay: session.domOverlayState?.type ?? 'none', anchors: 'not used yet', depth: 'not checked yet', tracking: 'starting' };
+  const info = { features: enabled(), overlay: session.domOverlayState?.type ?? 'none', anchors: 'not used yet', depth: 'not checked yet', tracking: 'starting', real: 'waiting' };
 
   // Build the game's frame at the hit: Y along the surface normal, Z pointing away from the player.
   function computeAim() {
@@ -73,17 +75,40 @@ export async function startAR(stage, overlayRoot, { onStart, onEnd } = {}) {
     } catch (e) { info.depth = `not available (${e?.name || 'error'})`; }
   }
 
+  // Hand the phone's distance readings to the map of real objects, about ten times a second.
+  // Only once the car is placed (the map lives in game space) and while tracking is solid.
+  function feedRealMap(frame, view) {
+    if (!realMap || !placed || !depthAsked || depthFaults > 20) return;
+    const now = performance.now();
+    if (now - lastDepthAt < 90) return;
+    try {
+      const d = frame.getDepthInformation?.(view);
+      if (!d || !d.getDepthInMeters) { info.real = 'no distance data from this phone'; return; }
+      lastDepthAt = now;
+      gameFromView.copy(worldRoot.matrixWorld).invert().multiply(viewWorld);
+      realMap.addDepthFrame({
+        depthAt: (u, v) => d.getDepthInMeters(u, v), proj: view.projectionMatrix, gameFromView: gameFromView.elements,
+        jitterU: Math.random() * 0.98, jitterV: Math.random() * 0.98,
+      });
+      const st = realMap.state;
+      info.real = st.scaleKnown ? `on, ${st.solidCount} points, distance correction ${st.scale.toFixed(2)}` : 'on, looking for the floor';
+    } catch (e) {
+      depthFaults++;
+      info.real = `distance data failed (${e?.name || 'error'}: ${e?.message || e})`;
+    }
+  }
+
   function update(frame) {
     if (!frame || ended) return;
     const ref = renderer.xr.getReferenceSpace();
     if (!ref) return;
     frames++;
     const pose = frame.getViewerPose(ref);
-    if (pose && pose.views.length) {
-      const v = pose.views[0];
-      viewWorld.fromArray(v.transform.matrix); viewProj.fromArray(v.projectionMatrix);
+    const view = pose && pose.views.length ? pose.views[0] : null;
+    if (view) {
+      viewWorld.fromArray(view.transform.matrix); viewProj.fromArray(view.projectionMatrix);
       info.tracking = pose.emulatedPosition ? 'limited (move the phone)' : 'good';
-      if (frames % 45 === 10) probeDepth(frame, v);
+      if (frames % 45 === 10) probeDepth(frame, view);
     } else info.tracking = 'lost';
 
     hasHit = false;
@@ -106,6 +131,7 @@ export async function startAR(stage, overlayRoot, { onStart, onEnd } = {}) {
       }
     }
     worldRoot.updateMatrixWorld(true);
+    if (view && !pose.emulatedPosition) feedRealMap(frame, view);
   }
 
   // An anchor is a point the phone keeps fixed to the real room while it refines its map. It can
@@ -138,12 +164,14 @@ export async function startAR(stage, overlayRoot, { onStart, onEnd } = {}) {
     worldRoot.updateMatrix(); worldRoot.updateMatrixWorld(true);
     placed = true; placeCount++; anchor = null; anchorOffset = null;
     wantAnchor = true; info.anchors = 'asking';
+    realMap?.clear();
+    if (!depthAsked || (enabled() && !enabled().includes('depth-sensing'))) info.real = 'off: this phone and browser do not share distance data';
     return 'ok';
   }
-  function rescan() { placed = false; placeCount++; wantAnchor = false; try { anchor?.delete?.(); } catch { /* fine */ } anchor = null; anchorOffset = null; info.anchors = 'not used yet'; }
+  function rescan() { placed = false; placeCount++; wantAnchor = false; try { anchor?.delete?.(); } catch { /* fine */ } anchor = null; anchorOffset = null; info.anchors = 'not used yet'; realMap?.clear(); info.real = 'waiting'; }
 
   session.addEventListener('end', () => {
-    ended = true;
+    ended = true; realMap?.clear();
     try { hitSource.cancel?.(); } catch { /* fine */ }
     worldRoot.position.set(0, 0, 0); worldRoot.quaternion.identity(); worldRoot.updateMatrixWorld(true);
     onEnd?.();

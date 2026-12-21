@@ -52,12 +52,14 @@ export function createSimRoom(stage) {
       const portrait = window.innerWidth <= window.innerHeight;
       if (showroom) {
         if (!still) orbit += dt * 0.16;
-        const r = portrait ? 1.3 : 0.95;
+        const aspect = window.innerWidth / window.innerHeight;
+        const r = portrait ? 1.3 : Math.max(0.95, 1.42 / aspect); // step back in a narrow window so the whole car stays in view
         eye.set(Math.sin(orbit) * r, 0.4, Math.cos(orbit) * r);
         look.set(0, portrait ? -0.14 : 0.1, 0);
         camera.fov = portrait ? 60 : 40;
-        if (!portrait) { // landscape: slide the car to the right so the words have the left half
-          flat.set(Math.cos(orbit), 0, -Math.sin(orbit)).multiplyScalar(-0.28); eye.add(flat); look.add(flat);
+        if (!portrait) { // landscape: slide the car to the right so the words have the left side
+          const halfWidth = Math.hypot(r, 0.3) * Math.tan(THREE.MathUtils.degToRad(20)) * aspect; // half the view's width at the car (m)
+          flat.set(Math.cos(orbit), 0, -Math.sin(orbit)).multiplyScalar(-Math.min(0.3, halfWidth - 0.3)); eye.add(flat); look.add(flat);
         }
       } else {
         camera.fov = portrait ? 62 : 46;

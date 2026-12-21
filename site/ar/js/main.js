@@ -15,8 +15,12 @@ import { createJoystick } from './ui/joystick.js';
 import { createHoldGesture } from './ui/hold.js';
 import { createHud } from './ui/hud.js';
 import { CRAWLER_TUNE } from './vehicles/crawlerSpec.js';
+import { createHeightMap } from './world/heightmap.js';
+import { createRealDots } from './world/realDots.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.0.1'; // Luke sets the version. Leave it until he says.
+const BUILT = '21 Dec 2026, 10:31'; // update with every push, so the Phone check shows which build a phone has
+const DOTS_KEY = 'arrc.dots';
 const SETUP_KEY = 'arrc.setup.v1';
 const SETUP = [
   { key: 'maxSpeed', label: 'Top speed', min: 0.4, max: 2, step: 0.05, format: (v) => `${v.toFixed(2)} m/s` },
@@ -24,7 +28,9 @@ const SETUP = [
   { key: 'springRate', label: 'Springs', min: 200, max: 900, step: 10, format: (v) => `${v} N/m` },
   { key: 'damping', label: 'Shock damping', min: 4, max: 40, step: 1, format: (v) => String(v) },
   { key: 'tyreGrip', label: 'Tyre grip', min: 0.6, max: 2.2, step: 0.05, format: (v) => v.toFixed(2) },
+  { key: 'realMin', label: 'Smallest real object', min: 0.02, max: 0.1, step: 0.005, format: (v) => `${(v * 100).toFixed(1)} cm` },
 ];
+const REAL_MIN = 0.04; // lower picks up smaller things but also more false bumps on bare floor
 const params = new URLSearchParams(location.search);
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
 const shape = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p);
@@ -51,7 +57,9 @@ function keyboard() {
 async function boot() {
   await RAPIER.init();
   const stage = createStage(document.getElementById('view'));
-  const game = createGame(RAPIER, stage);
+  const realMap = createHeightMap(); // what the phone has seen standing on the real floor
+  const game = createGame(RAPIER, stage, { realMap });
+  const dots = createRealDots(stage, realMap);
   const markers = createMarkers(stage);
   const stick = createJoystick(hud.el.stick);
   const keys = keyboard();
@@ -60,18 +68,22 @@ async function boot() {
 
   let mode = 'start', room = null, ar = null;
   let seed = Number(params.get('seed')) || (Math.floor(Math.random() * 9000) + 1);
-  let dropAt = null, roofTime = 0, fps = 60, checkTick = 0, movedOnce = false, starting = false;
+  let dropAt = null, roofTime = 0, fps = 60, checkTick = 0, movedOnce = false, starting = false, toldAboutDots = false, toldNoDepth = false;
   const carPos = new THREE.Vector3();
   const view = () => ar || room; // whichever is showing the world right now
 
   // ---- setup (tuning) -------------------------------------------------------------------
+  game.tune.realMin = REAL_MIN;
   try { Object.assign(game.tune, JSON.parse(localStorage.getItem(SETUP_KEY) || '{}')); } catch { /* no saved setup */ }
+  realMap.setMinHeight(game.tune.realMin);
   const applySetup = (key, v) => {
-    game.tune[key] = v; if (key === 'tyreGrip') game.rig.setTyreGrip(v);
+    game.tune[key] = v; if (key === 'tyreGrip') game.rig.setTyreGrip(v); if (key === 'realMin') realMap.setMinHeight(v);
     try { localStorage.setItem(SETUP_KEY, JSON.stringify(Object.fromEntries(SETUP.map((d) => [d.key, game.tune[d.key]])))); } catch { /* private mode */ }
   };
   const drawSetup = () => hud.buildSetup(SETUP, game.tune, applySetup);
   game.rig.setTyreGrip(game.tune.tyreGrip); drawSetup();
+  const setDots = (on) => { dots.setOn(on); document.getElementById('btn-dots').textContent = on ? 'Hide dots' : 'Show dots'; try { localStorage.setItem(DOTS_KEY, on ? '1' : '0'); } catch { /* private mode */ } };
+  try { setDots(localStorage.getItem(DOTS_KEY) !== '0'); } catch { setDots(true); }
 
   // ---- flow ------------------------------------------------------------------------------
   function enterStart() {
@@ -98,6 +110,7 @@ async function boot() {
     try {
       // startAR asks the phone for AR before it waits for anything, so the tap still counts.
       ar = await startAR(stage, hud.el.ui, {
+        realMap,
         onStart() { room?.end(); room = null; game.unplace(); game.clearRocks(); mode = 'scan'; hud.show('scan', { ar: true }); },
         onEnd: onArEnded,
       });
@@ -129,7 +142,8 @@ async function boot() {
     },
     onHoldStart: aimDrop, onHoldMove: aimDrop,
     onHoldEnd() {
-      if (dropAt) { game.placeCar(dropAt.x, dropAt.z, dropAt.yaw); movedOnce = true; hud.clearHint('move'); hud.clearHint('roof'); }
+      if (dropAt && !game.roomFor(dropAt.x, dropAt.z, dropAt.yaw)) hud.toast('No room for the car there. Pick a clearer spot.', 2600);
+      else if (dropAt) { game.placeCar(dropAt.x, dropAt.z, dropAt.yaw); movedOnce = true; hud.clearHint('move'); hud.clearHint('roof'); }
       dropAt = null; markers.hideDrop();
     },
     onHoldCancel() { dropAt = null; markers.hideDrop(); },
@@ -148,19 +162,20 @@ async function boot() {
     'rocks-new'() { seed = (seed % 9000) + 1; const c = game.carState(); game.setRocks(seed, c.x, c.z, c.yaw); hud.setMenu(false); },
     'rocks-clear'() { game.clearRocks(); hud.setMenu(false); },
     flip() { game.flipUpright(); hud.clearHint('roof'); hud.setMenu(false); },
+    dots() { setDots(!dots.on); hud.setMenu(false); },
     rescan() { if (!ar) return; ar.rescan(); game.unplace(); game.clearRocks(); mode = 'scan'; hud.show('scan', { ar: true }); },
-    'setup-reset'() { Object.assign(game.tune, CRAWLER_TUNE); game.rig.setTyreGrip(game.tune.tyreGrip); try { localStorage.removeItem(SETUP_KEY); } catch { /* fine */ } drawSetup(); },
+    'setup-reset'() { Object.assign(game.tune, CRAWLER_TUNE, { realMin: REAL_MIN }); game.rig.setTyreGrip(game.tune.tyreGrip); realMap.setMinHeight(REAL_MIN); try { localStorage.removeItem(SETUP_KEY); } catch { /* fine */ } drawSetup(); },
     'check-copy'() { navigator.clipboard?.writeText(checkText()).then(() => hud.toast('Copied'), () => hud.toast('Could not copy. Take a screenshot instead.')); },
     leave() { if (ar) ar.end(); else enterStart(); },
     menuOpened() { hud.setCheck(checkText()); },
   });
 
   function checkText() {
-    const lines = [`Build ${VERSION}`, `AR in this browser: ${support.ok ? 'yes' : `no (${support.reason})`}`];
+    const lines = [`Build ${VERSION} (${BUILT})`, `AR in this browser: ${support.ok ? 'yes' : `no (${support.reason})`}`];
     if (ar) {
       const i = ar.info;
-      lines.push(`AR features: ${i.features ? i.features.join(', ') : 'not reported'}`, `Controls overlay: ${i.overlay}`, `Tracking: ${i.tracking}`, `Anchor: ${i.anchors}`, `Depth (for real objects): ${i.depth}`);
-    }
+      lines.push(`AR features: ${i.features ? i.features.join(', ') : 'not reported'}`, `Controls overlay: ${i.overlay}`, `Tracking: ${i.tracking}`, `Anchor: ${i.anchors}`, `Depth: ${i.depth}`, `Real objects: ${i.real}`);
+    } else if (support.ok) lines.push('Start AR and place the car to see what this phone supports.');
     lines.push(`Screen: ${window.innerWidth}x${window.innerHeight} @${(window.devicePixelRatio || 1).toFixed(2)}`, `Speed: ${fps.toFixed(0)} fps, physics ${game.stats.stepMs.toFixed(2)} ms/step`);
     if (problems.length) lines.push(`Problems: ${problems.join(' | ')}`);
     lines.push(navigator.userAgent);
@@ -185,6 +200,11 @@ async function boot() {
     game.update(dt);
     const c = game.carState(); carPos.set(c.x, c.y, c.z);
     if (room) room.update(dt, carPos);
+    dots.update(dt, c.x, c.z, !!ar && mode === 'drive');
+    if (ar && mode === 'drive') { // say once what the dots are, or why there are none
+      if (!toldAboutDots && dots.on && realMap.state.solidCount > 30) { toldAboutDots = true; hud.toast('Orange dots mark real things the phone has picked up. The car bumps into them.', 7000); }
+      if (!toldNoDepth && ar.info.real.startsWith('off')) { toldNoDepth = true; hud.toast('This phone and browser do not share distance data, so the car only knows the floor.', 7000); }
+    }
     hold.update();
 
     if (playing) {
@@ -200,7 +220,7 @@ async function boot() {
   if (params.get('start') === 'practice') startPractice();
 
   // For the automated tests: ?manual=1 stops the clock so a script can step frames itself.
-  window.__app = { game, stage, hud, markers, stick, frame, get mode() { return mode; }, get ar() { return ar; }, get room() { return room; } };
+  window.__app = { game, stage, hud, markers, stick, realMap, dots, frame, get mode() { return mode; }, get ar() { return ar; }, get room() { return room; } };
   if (!params.has('manual')) {
     stage.renderer.setAnimationLoop((time, xrFrame) => {
       const dt = last ? Math.min(0.05, Math.max(0, (time - last) / 1000)) : 0;

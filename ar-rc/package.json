@@ -1,6 +1,6 @@
 {
   "name": "ar-rc",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Dev tools and tests for the AR RC rock crawler web game (the game itself is in ../site/ar)",
   "scripts": {
     "vendor": "node tools/vendor.mjs",
