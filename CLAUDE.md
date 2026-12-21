@@ -34,6 +34,15 @@ Read `docs/DESIGN.md` (what Luke decided) and `docs/ARCHITECTURE.md` (how the co
 - Player settings are versioned (`core/Settings.js`): if the stored shape changes, bump `SETTINGS_SCHEMA` and migrate.
 - Units are real: metres, kilograms, seconds. Vehicle frame is +X forward, +Y up, +Z right. World is +X east, +Z south.
 
+## AR RC (a separate game parked in this repo)
+
+- Luke's phone AR game: drive an RC rock crawler on the real floor through the camera. It is not part of Tinkeryard; it only shares this repo and the Pages site until it has a name and a home of its own.
+- Test link: https://tinker-yard.pages.dev/ar/ (give him this one after every change to that game).
+- The game is `site/ar/` (public, plain ES modules, no build step). Its tools, tests and notes are in `ar-rc/` (not public). Read `ar-rc/README.md` before changing it.
+- `npm run check` and `npm test` at the repo root do not cover it. Run `npm test` inside `ar-rc/`; it must pass before pushing.
+- `npm run release` does not touch `site/ar/`.
+- Keep the two games apart: nothing in `site/ar/` imports from `site/test/` or `site/game/`, or the other way round.
+
 ## Commits
 
 End every commit message with:

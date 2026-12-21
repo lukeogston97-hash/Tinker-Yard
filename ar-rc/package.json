@@ -1,0 +1,22 @@
+{
+  "name": "ar-rc",
+  "version": "0.1.0",
+  "description": "Dev tools and tests for the AR RC rock crawler web game (the game itself is in ../site/ar)",
+  "scripts": {
+    "vendor": "node tools/vendor.mjs",
+    "serve": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "shots": "node tools/shot_ui.mjs && node tools/shot_ar.mjs"
+  },
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@iwer/sem": "^2.9.2",
+    "iwer": "^2.9.2",
+    "puppeteer-core": "^26.3.0",
+    "three": "^0.187.0"
+  },
+  "type": "module",
+  "private": true
+}

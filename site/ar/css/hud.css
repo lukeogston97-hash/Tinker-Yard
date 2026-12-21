@@ -1,0 +1,122 @@
+/* AR RC: start screen and in-game controls.
+   Palette comes off the truck: safety-orange paint, gold shock bodies, black rubber, steel frame.
+   The start screen is daylight-workshop light; in-game controls are dark so they read over any camera view. */
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("../vendor/fonts/barlow-condensed-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("../vendor/fonts/barlow-condensed-700.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("../vendor/fonts/barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("../vendor/fonts/barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("../vendor/fonts/barlow-600.woff2") format("woff2"); }
+
+:root {
+  --orange: #d94e16;
+  --orange-press: #b83f0f;
+  --gold: #d9a62e;
+  --bone: #f2f1ee;
+  --asphalt: #26282b;
+  --steel: #8a9099;
+  --floor: #c5cad1;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--floor); overscroll-behavior: none; }
+body { font: 500 16px/1.35 "Barlow", system-ui, sans-serif; color: var(--asphalt); -webkit-user-select: none; user-select: none; touch-action: none; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#ui { position: fixed; inset: 0; background: transparent; }
+#touch { position: absolute; inset: 0; touch-action: none; }
+/* AR fills the whole screen, camera cut-out included, and phones do not always report that
+   as a safe area. Keep the top controls clear of it. */
+#ui.is-ar { --safe-t: max(env(safe-area-inset-top, 0px), 30px); }
+
+/* ---- start screen ---------------------------------------------------------------- */
+#start { position: absolute; inset: 0; display: flex; align-items: flex-end; pointer-events: none;
+  background: linear-gradient(to top, rgba(197, 202, 209, 0.96) 0%, rgba(197, 202, 209, 0.82) 30%, rgba(197, 202, 209, 0) 56%); }
+.start-copy { pointer-events: auto; width: 100%; max-width: 440px; padding: 0 24px calc(28px + var(--safe-b)) calc(24px + var(--safe-l)); }
+h1 { margin: 0; font: 700 clamp(56px, 17vw, 84px)/0.9 "Barlow Condensed", sans-serif; letter-spacing: -0.01em; color: var(--asphalt); }
+.lede { margin: 10px 0 22px; font-size: 19px; color: #3d4147; }
+.btn { display: block; width: 100%; min-height: 56px; border: 0; border-radius: 6px; font: 600 22px/1 "Barlow Condensed", sans-serif; letter-spacing: 0.01em; cursor: pointer; }
+.btn-primary { background: var(--orange); color: #fff; box-shadow: 0 2px 0 var(--orange-press); }
+.btn-primary:active { background: var(--orange-press); transform: translateY(2px); box-shadow: none; }
+.btn-primary[disabled] { background: #9da2a9; box-shadow: none; }
+.btn-quiet { margin-top: 10px; background: transparent; color: var(--asphalt); border: 2px solid var(--asphalt); min-height: 52px; }
+.btn-quiet:active { background: rgba(38, 40, 43, 0.12); }
+.btn-quiet[disabled] { opacity: 0.45; }
+.note { margin: 14px 0 0; font-size: 15px; color: #3d4147; }
+.build { margin: 14px 0 0; font-size: 13px; color: #5b6068; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* ---- in-game controls ------------------------------------------------------------ */
+#hud { position: absolute; inset: 0; pointer-events: none; }
+#hud > * { pointer-events: auto; }
+
+.round { position: absolute; top: calc(12px + var(--safe-t)); left: calc(12px + var(--safe-l)); width: 44px; height: 44px; border-radius: 50%;
+  border: 1.5px solid rgba(242, 241, 238, 0.55); background: rgba(38, 40, 43, 0.62); display: grid; place-content: center; gap: 4px; cursor: pointer; padding: 0; }
+.round span { display: block; width: 17px; height: 2px; border-radius: 1px; background: var(--bone); }
+.round[aria-expanded="true"] { background: var(--asphalt); border-color: var(--gold); }
+
+/* The stick is drawn like a transmitter gimbal: travel ring, throttle and steering ticks, knurled cap. */
+.stick { position: absolute; left: 50%; bottom: calc(34px + var(--safe-b)); width: 148px; height: 148px; margin-left: -74px; border-radius: 50%; touch-action: none;
+  border: 2px solid rgba(242, 241, 238, 0.6); background:
+    linear-gradient(rgba(242, 241, 238, 0.5), rgba(242, 241, 238, 0.5)) 50% 9px / 2px 14px no-repeat,
+    linear-gradient(rgba(242, 241, 238, 0.5), rgba(242, 241, 238, 0.5)) 50% calc(100% - 9px) / 2px 14px no-repeat,
+    linear-gradient(rgba(242, 241, 238, 0.35), rgba(242, 241, 238, 0.35)) 9px 50% / 9px 2px no-repeat,
+    linear-gradient(rgba(242, 241, 238, 0.35), rgba(242, 241, 238, 0.35)) calc(100% - 9px) 50% / 9px 2px no-repeat,
+    rgba(38, 40, 43, 0.34); }
+.stick-knob { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; will-change: transform;
+  background: repeating-conic-gradient(#3a3d42 0deg 6deg, #24262a 6deg 12deg); border: 2px solid rgba(242, 241, 238, 0.85); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); }
+.stick-knob::after { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: #2b2d31; border: 1px solid rgba(242, 241, 238, 0.25); }
+.stick.is-active { border-color: var(--gold); }
+.stick.is-active .stick-knob { border-color: var(--gold); }
+
+.hint, .coach { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; max-width: min(86vw, 360px); width: max-content; text-align: center;
+  padding: 9px 14px; border-radius: 6px; background: rgba(38, 40, 43, 0.78); color: var(--bone); font-size: 16px; pointer-events: none; }
+.hint { bottom: calc(204px + var(--safe-b)); }
+.coach { bottom: calc(92px + var(--safe-b)); font-size: 18px; }
+
+/* ---- menu: reads like an RC setup sheet, one ruled row per thing ---------------------- */
+.menu { position: absolute; top: calc(64px + var(--safe-t)); left: calc(12px + var(--safe-l)); width: min(calc(100vw - 24px), 328px); max-height: calc(100% - 84px - var(--safe-t) - var(--safe-b));
+  overflow-y: auto; touch-action: pan-y; background: rgba(38, 40, 43, 0.95); color: var(--bone); border-radius: 8px; padding: 4px 14px 8px; }
+.menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid rgba(138, 144, 153, 0.35); }
+.menu-label { font: 600 20px/1 "Barlow Condensed", sans-serif; }
+.menu-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.menu button { min-height: 40px; padding: 0 14px; border-radius: 5px; border: 1.5px solid rgba(242, 241, 238, 0.6); background: transparent; color: var(--bone); font-weight: 500; cursor: pointer; }
+.menu button:active { background: rgba(242, 241, 238, 0.16); }
+.menu-fold { border-bottom: 1px solid rgba(138, 144, 153, 0.35); padding-bottom: 10px; }
+.menu-fold:not([open]) { padding-bottom: 0; }
+.menu-fold > summary { list-style: none; cursor: pointer; min-height: 56px; display: flex; align-items: center; justify-content: space-between; font: 600 20px/1 "Barlow Condensed", sans-serif; }
+.menu-fold > summary::-webkit-details-marker { display: none; }
+.menu-fold > summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--steel); border-bottom: 2px solid var(--steel); transform: rotate(45deg); margin-right: 4px; }
+.menu-fold[open] > summary::after { transform: rotate(-135deg); }
+.menu-end { border-bottom: 0; }
+.menu .leave { border-color: transparent; padding-left: 0; color: #ffb597; }
+.menu .build { margin: 0; color: var(--steel); }
+
+.setup label { display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 2px; margin-bottom: 10px; font-size: 15px; }
+.setup output { font-variant-numeric: tabular-nums; color: var(--gold); }
+.setup input[type="range"] { grid-column: 1 / -1; width: 100%; height: 30px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; touch-action: pan-x; }
+.setup input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: rgba(242, 241, 238, 0.45); }
+.setup input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -10px; border-radius: 50%; background: var(--gold); border: 2px solid var(--asphalt); }
+.setup input[type="range"]::-moz-range-track { height: 2px; background: rgba(242, 241, 238, 0.45); }
+.setup input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--gold); border: 2px solid var(--asphalt); }
+.check { margin: 0 0 10px; font: 400 13px/1.45 "Barlow", system-ui, sans-serif; white-space: pre-wrap; color: #d5d8dc; -webkit-user-select: text; user-select: text; }
+
+/* ---- press-and-hold ring and messages --------------------------------------------- */
+.hold-ring { position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--bone) calc(var(--p, 0) * 1turn), rgba(242, 241, 238, 0.22) 0);
+  -webkit-mask: radial-gradient(circle, transparent 35px, #000 36px); mask: radial-gradient(circle, transparent 35px, #000 36px); }
+.hold-ring.is-armed { background: var(--gold); }
+.toast { position: absolute; left: 50%; top: calc(66px + var(--safe-t)); transform: translateX(-50%); margin: 0; max-width: min(88vw, 380px); width: max-content;
+  padding: 10px 14px; border-radius: 6px; background: var(--asphalt); color: var(--bone); font-size: 15px; pointer-events: none; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #start { background: linear-gradient(to right, rgba(197, 202, 209, 0.96) 0%, rgba(197, 202, 209, 0.8) 38%, rgba(197, 202, 209, 0) 62%); align-items: center; }
+  h1 { font-size: 56px; }
+  .stick { left: auto; right: calc(40px + env(safe-area-inset-right, 0px)); bottom: calc(24px + var(--safe-b)); margin-left: 0; width: 132px; height: 132px; }
+  .hint { bottom: calc(24px + var(--safe-b)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -5,6 +5,8 @@ An RC physics playground in the browser by RustyBolt Labs. Drive RC buggies arou
 - Play: https://tinker-yard.pages.dev/
 - Test build: https://tinker-yard.pages.dev/test/
 
+Also parked here for now: AR RC, a separate phone AR game (an RC rock crawler on your real floor). Test build: https://tinker-yard.pages.dev/ar/. The game is `site/ar/`; its tools, tests and notes are in `ar-rc/` (see `ar-rc/README.md`).
+
 ## Running it
 
 ```
