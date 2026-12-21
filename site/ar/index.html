@@ -27,6 +27,7 @@
       <p class="lede">Put it on your floor and drive.</p>
       <button id="btn-ar" class="btn btn-primary" type="button" disabled>Loading…</button>
       <button id="btn-practice" class="btn btn-quiet" type="button" disabled>Practice room</button>
+      <button id="btn-save" class="btn btn-quiet" type="button" hidden>Save recording</button>
       <p id="start-note" class="note" hidden></p>
       <p class="build">Test build <span data-version></span></p>
     </div>
@@ -60,6 +61,18 @@
       <span class="menu-label">Real objects</span>
       <div class="menu-actions">
         <button type="button" data-act="dots" id="btn-dots">Hide dots</button>
+      </div>
+    </div>
+    <div class="menu-row" data-only="ar">
+      <span class="menu-label">Car goes behind things</span>
+      <div class="menu-actions">
+        <button type="button" data-act="hide" id="btn-hide">Turn off</button>
+      </div>
+    </div>
+    <div class="menu-row" data-only="ar">
+      <span class="menu-label">Test recording</span>
+      <div class="menu-actions">
+        <button type="button" data-act="record" id="btn-record">Record 6 seconds</button>
       </div>
     </div>
     <div class="menu-row" data-only="ar">

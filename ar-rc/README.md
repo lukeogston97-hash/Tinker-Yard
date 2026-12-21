@@ -22,7 +22,7 @@ His phone (Phone check, 21 Dec 2026): Chrome on Android, AR at 30 fps, hit-test,
 ## Where it is up to
 
 - Stage 1 (done): finds the real floor (Chrome on Android), puts the crawler and a rock garden on it, one-thumb driving, hold to move, setup sliders, practice room for any browser.
-- Stage 2 (in progress): real objects. The phone's depth readings (WebXR depth sensing) are folded into a height map of what stands on the floor around the car, and the part near the car is made solid, so it bumps into and climbs real things. Orange dots show what has been picked up. Still to do: hide the car behind real things (occlusion), and go from a height map to true 3D so the car can also be stopped by things above 32 cm when it is up on something.
+- Stage 2 (in progress): real objects. The phone's depth readings (WebXR depth sensing) are folded into a height map of what stands on the floor around the car, and the part near the car is made solid, so it bumps into and climbs real things. Orange dots show what has been picked up, and the car is hidden behind real things that are in front of it. Luke's first try on his phone (21 Dec): "not great, needs to understand depth and scale better". The menu can now record a few seconds of the phone's readings to a file he sends back, to tune on his real rooms (`tools/replay.mjs`). Still to do: the map travelling with the car (it stops 3 m from the start), the ground following steps and slopes, true 3D instead of a height map (under and over things), finer detail (try an AI depth model on the camera picture).
 - Stage 3: iPhone. Safari has no WebXR, so AR there needs another provider behind the same interface (the open 8th Wall engine does camera tracking in iPhone Safari), with depth estimated by an on-device AI model and scaled against the known floor.
 
 How good can it get: a phone measures distance to within a few centimetres, so shoes, steps, table legs and walls are fair game, pebbles are not. Things lower than the "Smallest real object" setting (4 cm by default) are treated as floor.
@@ -38,6 +38,8 @@ npm run serve        # http://localhost:8081/ar/   (8080 is Tinkeryard's server)
 npm test             # physics and rock tests in Node, must pass before pushing
 npm run shots        # screenshots of the practice room and an emulated AR session into out/
 node tools/shot_real.mjs   # emulated AR look-around: what the real-object map picks up, into out/
+node tools/shot_hide.mjs   # emulated AR with phone-style depth: car behind things, and a test recording
+node tools/replay.mjs recording.zip out/replay   # play one of Luke's recordings back through the map
 npm run vendor       # re-copy three.js, Rapier and the fonts into site/ar/vendor after a version change
 ```
 
@@ -58,9 +60,9 @@ site/ar/                 the game, exactly as served
   js/physics/            Rapier world, the crawler rig, rock bodies, terrain.js (real objects made solid). No three.js, no DOM: runs in Node
   js/vehicles/           crawlerSpec.js (all the car's numbers), crawlerModel.js and parts.js (its looks)
   js/world/              rock garden generator and rock meshes, heightmap.js (the map of real objects), realDots.js (the orange dots)
-  js/ar/                 webxr.js (real AR, feeds depth to the map), sim.js (practice room), pick.js, markers.js
+  js/ar/                 webxr.js (real AR, hands depth to everything that uses it), depthReader.js (reads the depth picture), occlusion.js (car behind real things), recorder.js (test recordings), sim.js (practice room), pick.js, markers.js
   js/ui/                 hud.js (menu, messages), joystick.js, hold.js (tap and press-and-hold)
-  js/util/vec.js         small vector maths shared by physics and tests
+  js/util/               vec.js (small vector maths shared by physics and tests), zip.js (the recording file)
   vendor/                three.js, Rapier, fonts (copied by npm run vendor)
 ar-rc/
   tests/                 node --test files, using the same physics code the browser runs (fakeDepth.mjs is a pretend depth camera)
@@ -81,6 +83,8 @@ ar-rc/
 - Rapier: forces added with `addForceAtPoint` also add torque, so clear both (`resetForces` and `resetTorques`) each step.
 - `VERSION` in `js/main.js` is Luke's to set (0.0.1 until he says). Update `BUILT` beside it (date and time in Darwin) with every push, so the Phone check shows which build a phone has.
 - Real objects: `heightmap.js` only learns (it knows nothing about physics or drawing), `terrain.js` only makes the map solid near the car, `realDots.js` only draws it. A new source of depth (the iPhone AI model) just calls `addDepthFrame` the same way `webxr.js` does.
+- All depth goes through `depthReader.js`. It reads the raw buffer only after proving, on the phone itself, that this matches the browser's own `getDepthInMeters`. Do not read the buffer anywhere else, and do not sample it in a shader with your own idea of which way round it is: the occlusion texture is filled in view order through the reader for exactly that reason.
+- Test recordings hold depth readings and camera positions only, no camera pictures, and nothing leaves the phone unless Luke saves the file and sends it.
 - The real-object map only lowers a thing when a sight line has passed through where it was. Do not "simplify" that to an average of what is seen: a wall whose top is out of shot would shrink.
 - Never let the map raise the ground under the car's own footprint (see `terrain.js`). That is what stops the car being thrown in the air.
 - Nothing from Luke's own photos goes in `site/` (it is public).

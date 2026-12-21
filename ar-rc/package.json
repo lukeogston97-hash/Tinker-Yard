@@ -6,7 +6,8 @@
     "vendor": "node tools/vendor.mjs",
     "serve": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs",
-    "shots": "node tools/shot_ui.mjs && node tools/shot_ar.mjs"
+    "shots": "node tools/shot_ui.mjs && node tools/shot_ar.mjs && node tools/shot_real.mjs && node tools/shot_hide.mjs",
+    "replay": "node tools/replay.mjs"
   },
   "devDependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

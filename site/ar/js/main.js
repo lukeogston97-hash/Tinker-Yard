@@ -17,10 +17,12 @@ import { createHud } from './ui/hud.js';
 import { CRAWLER_TUNE } from './vehicles/crawlerSpec.js';
 import { createHeightMap } from './world/heightmap.js';
 import { createRealDots } from './world/realDots.js';
+import { createOcclusion } from './ar/occlusion.js';
+import { createRecorder } from './ar/recorder.js';
 
 const VERSION = '0.0.1'; // Luke sets the version. Leave it until he says.
-const BUILT = '21 Dec 2026, 10:31'; // update with every push, so the Phone check shows which build a phone has
-const DOTS_KEY = 'arrc.dots';
+const BUILT = '21 Dec 2026, 11:04'; // update with every push, so the Phone check shows which build a phone has
+const DOTS_KEY = 'arrc.dots', HIDE_KEY = 'arrc.hide';
 const SETUP_KEY = 'arrc.setup.v1';
 const SETUP = [
   { key: 'maxSpeed', label: 'Top speed', min: 0.4, max: 2, step: 0.05, format: (v) => `${v.toFixed(2)} m/s` },
@@ -60,6 +62,9 @@ async function boot() {
   const realMap = createHeightMap(); // what the phone has seen standing on the real floor
   const game = createGame(RAPIER, stage, { realMap });
   const dots = createRealDots(stage, realMap);
+  const occlusion = createOcclusion(stage); // hides the car behind real things
+  const recorder = createRecorder(); // a few seconds of the phone's readings, for tuning
+  let recording = null; // the last finished recording (a Blob), waiting to be saved
   const markers = createMarkers(stage);
   const stick = createJoystick(hud.el.stick);
   const keys = keyboard();
@@ -84,6 +89,8 @@ async function boot() {
   game.rig.setTyreGrip(game.tune.tyreGrip); drawSetup();
   const setDots = (on) => { dots.setOn(on); document.getElementById('btn-dots').textContent = on ? 'Hide dots' : 'Show dots'; try { localStorage.setItem(DOTS_KEY, on ? '1' : '0'); } catch { /* private mode */ } };
   try { setDots(localStorage.getItem(DOTS_KEY) !== '0'); } catch { setDots(true); }
+  const setHide = (on) => { occlusion.setOn(on); document.getElementById('btn-hide').textContent = on ? 'Turn off' : 'Turn on'; try { localStorage.setItem(HIDE_KEY, on ? '1' : '0'); } catch { /* private mode */ } };
+  try { setHide(localStorage.getItem(HIDE_KEY) !== '0'); } catch { setHide(true); }
 
   // ---- flow ------------------------------------------------------------------------------
   function enterStart() {
@@ -94,6 +101,7 @@ async function boot() {
     markers.hideReticle(); markers.hideDrop(); stick.reset();
     hud.show('start');
     hud.arButton({ enabled: support.ok, label: 'Start AR' }); hud.practiceButton(true);
+    document.getElementById('btn-save').hidden = !recording;
     hud.startNote(support.ok ? '' : 'This browser has no AR. It works in Chrome on an Android phone. The practice room works anywhere.');
   }
 
@@ -110,7 +118,8 @@ async function boot() {
     try {
       // startAR asks the phone for AR before it waits for anything, so the tap still counts.
       ar = await startAR(stage, hud.el.ui, {
-        realMap,
+        realMap, occlusion, recorder,
+        recordExtra: () => { const c = game.carState(); return { mode, car: [c.x, c.y, c.z, c.yaw, c.upY].map((v) => +v.toFixed(4)) }; },
         onStart() { room?.end(); room = null; game.unplace(); game.clearRocks(); mode = 'scan'; hud.show('scan', { ar: true }); },
         onEnd: onArEnded,
       });
@@ -158,11 +167,37 @@ async function boot() {
   // ---- buttons and menu ------------------------------------------------------------------
   hud.el.btnAR.addEventListener('click', beginAR);
   hud.el.btnPractice.addEventListener('click', startPractice);
+  document.getElementById('btn-save').addEventListener('click', () => {
+    if (!recording) return;
+    const a = document.createElement('a'), d = new Date(), two = (n) => String(n).padStart(2, '0');
+    a.href = URL.createObjectURL(recording);
+    a.download = `ar-recording-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.zip`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    hud.startNote('Saved to your downloads. Attach that file to your chat with Claude.');
+  });
   Object.assign(hud.actions, {
     'rocks-new'() { seed = (seed % 9000) + 1; const c = game.carState(); game.setRocks(seed, c.x, c.z, c.yaw); hud.setMenu(false); },
     'rocks-clear'() { game.clearRocks(); hud.setMenu(false); },
     flip() { game.flipUpright(); hud.clearHint('roof'); hud.setMenu(false); },
     dots() { setDots(!dots.on); hud.setMenu(false); },
+    hide() { setHide(!occlusion.on); hud.setMenu(false); },
+    record() {
+      if (!ar || recorder.active) return;
+      hud.setMenu(false);
+      hud.hint('rec', 'Recording. Slowly look over the things that went wrong.');
+      recorder.start(6, () => {
+        const c = game.carState(), points = [];
+        realMap.forEachSolid(c.x, c.z, 3.5, (x, z, h, tall) => points.push([+x.toFixed(3), +z.toFixed(3), +h.toFixed(3), tall ? 1 : 0]));
+        recording = recorder.finish({
+          version: VERSION, built: BUILT, when: new Date().toISOString(), phoneCheck: checkText(), setup: { ...game.tune },
+          session: { depthUsage: ar?.session.depthUsage, depthDataFormat: ar?.session.depthDataFormat },
+          map: { cell: realMap.cell, top: realMap.top, minHeight: realMap.minHeight, state: { ...realMap.state }, points },
+        });
+        hud.clearHint('rec');
+        hud.toast('Recorded. Leave AR from the menu, then tap Save recording.', 9000);
+      });
+    },
     rescan() { if (!ar) return; ar.rescan(); game.unplace(); game.clearRocks(); mode = 'scan'; hud.show('scan', { ar: true }); },
     'setup-reset'() { Object.assign(game.tune, CRAWLER_TUNE, { realMin: REAL_MIN }); game.rig.setTyreGrip(game.tune.tyreGrip); realMap.setMinHeight(REAL_MIN); try { localStorage.removeItem(SETUP_KEY); } catch { /* fine */ } drawSetup(); },
     'check-copy'() { navigator.clipboard?.writeText(checkText()).then(() => hud.toast('Copied'), () => hud.toast('Could not copy. Take a screenshot instead.')); },
@@ -174,7 +209,7 @@ async function boot() {
     const lines = [`Build ${VERSION} (${BUILT})`, `AR in this browser: ${support.ok ? 'yes' : `no (${support.reason})`}`];
     if (ar) {
       const i = ar.info;
-      lines.push(`AR features: ${i.features ? i.features.join(', ') : 'not reported'}`, `Controls overlay: ${i.overlay}`, `Tracking: ${i.tracking}`, `Anchor: ${i.anchors}`, `Depth: ${i.depth}`, `Real objects: ${i.real}`);
+      lines.push(`AR features: ${i.features ? i.features.join(', ') : 'not reported'}`, `Controls overlay: ${i.overlay}`, `Tracking: ${i.tracking}`, `Anchor: ${i.anchors}`, `Depth: ${i.depth}`, `Depth read: ${i.read}`, `Real objects: ${i.real}`, `Car goes behind things: ${i.hiding}`);
     } else if (support.ok) lines.push('Start AR and place the car to see what this phone supports.');
     lines.push(`Screen: ${window.innerWidth}x${window.innerHeight} @${(window.devicePixelRatio || 1).toFixed(2)}`, `Speed: ${fps.toFixed(0)} fps, physics ${game.stats.stepMs.toFixed(2)} ms/step`);
     if (problems.length) lines.push(`Problems: ${problems.join(' | ')}`);
@@ -197,6 +232,7 @@ async function boot() {
         else { markers.hideReticle(); hud.coach('Point at the floor and move the phone slowly'); }
       }
     }
+    occlusion.tick();
     game.update(dt);
     const c = game.carState(); carPos.set(c.x, c.y, c.z);
     if (room) room.update(dt, carPos);
@@ -220,7 +256,7 @@ async function boot() {
   if (params.get('start') === 'practice') startPractice();
 
   // For the automated tests: ?manual=1 stops the clock so a script can step frames itself.
-  window.__app = { game, stage, hud, markers, stick, realMap, dots, frame, get mode() { return mode; }, get ar() { return ar; }, get room() { return room; } };
+  window.__app = { game, stage, hud, markers, stick, realMap, dots, occlusion, recorder, frame, get recording() { return recording; }, get mode() { return mode; }, get ar() { return ar; }, get room() { return room; } };
   if (!params.has('manual')) {
     stage.renderer.setAnimationLoop((time, xrFrame) => {
       const dt = last ? Math.min(0.05, Math.max(0, (time - last) / 1000)) : 0;
