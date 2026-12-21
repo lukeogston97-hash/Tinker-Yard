@@ -38,7 +38,7 @@ export function createGame(RAPIER, stage, { realMap = null } = {}) {
   function placeCar(x, z, yaw, { drop = 0.03 } = {}) {
     const onTopOf = terrain ? Math.min(terrain.tallestUnder(x, z, yaw), realMap.top) : 0; // a real thing here? set the car down on it, not inside it
     rig.setPose({ x, y: 0, z }, qYaw(yaw), drop + onTopOf);
-    terrain?.recentre(x, z);
+    realMap?.follow(x, z); terrain?.recentre(x, z);
     rig.input.throttle = 0; rig.input.steer = 0;
     home.x = x; home.z = z; home.yaw = yaw;
     placed = true;
@@ -91,7 +91,11 @@ export function createGame(RAPIER, stage, { realMap = null } = {}) {
   function update(dt) {
     if (!placed) return;
     acc = Math.min(acc + dt, STEP * MAX_STEPS_PER_FRAME);
-    if (terrain) { const c = rig.bodies.chassis.translation(), f = rig.forward(); terrain.update(dt, { x: c.x, z: c.z, yaw: Math.atan2(f.x, f.z) }); }
+    if (terrain) { // the map of real things travels with the car, and the solid patch with the map
+      const c = rig.bodies.chassis.translation(), f = rig.forward();
+      realMap.follow(c.x, c.z);
+      terrain.update(dt, { x: c.x, z: c.z, yaw: Math.atan2(f.x, f.z) });
+    }
     const t0 = performance.now();
     let n = 0;
     while (acc >= STEP) { rig.preStep(STEP); phys.world.step(); acc -= STEP; n++; }

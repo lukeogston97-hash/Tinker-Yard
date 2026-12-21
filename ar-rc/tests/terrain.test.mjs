@@ -21,7 +21,7 @@ function setup(boxes, scanOptions = {}) {
   const drive = (seconds, each) => {
     const frames = Math.round(seconds * 60);
     for (let f = 0; f < frames; f++) {
-      const p = s.pos(), fw = s.car.forward(); terrain.update(1 / 60, { x: p.x, z: p.z, yaw: Math.atan2(fw.x, fw.z) });
+      const p = s.pos(), fw = s.car.forward(); map.follow(p.x, p.z); terrain.update(1 / 60, { x: p.x, z: p.z, yaw: Math.atan2(fw.x, fw.z) });
       for (let k = 0; k < 4; k++) { s.car.preStep(STEP); s.world.step(); }
       if (each) each();
     }
@@ -199,4 +199,22 @@ test('there is no room for the car where a wall stands, but there is on a box an
   assert.equal(t.terrain.blockedAt(0, 0.5, 0), false, 'clear floor');
   assert.equal(t.terrain.blockedAt(0.9, 0.1, 0), false, 'on the box');
   assert.ok(Math.abs(t.terrain.tallestUnder(0.9, 0.1, 0) - 0.12) < 0.015);
+});
+
+test('there is no edge: a wall eight metres from the start still stops the car', () => {
+  const t = setup([]);
+  const wall = makeScene([{ min: [-2, 0, 8.0], max: [2, 2.4, 8.2] }]);
+  const rand = mulberry32(8);
+  t.car.input.throttle = 1;
+  let furthest = 0, moves = 0;
+  for (let step = 0; step < 24; step++) { // someone walking a little behind the car, filming ahead of it
+    const z = t.pos().z;
+    scan(t.map, wall, 4, { rand, eye: [0, 1.3, z - 1.2], target: [0, 0, z + 1.0] });
+    t.drive(0.5, () => { for (const w of t.car.wheels) furthest = Math.max(furthest, w.translation().z); });
+    moves = t.map.state.moves;
+  }
+  assert.ok(moves >= 5, `the map only moved ${moves} times`);
+  assert.ok(t.pos().z > 7.0, `car only got to ${t.pos().z}`);
+  assert.ok(furthest < 8.0, `a wheel got to z ${furthest}, past the wall face at 8.0`);
+  assert.ok(t.finite());
 });

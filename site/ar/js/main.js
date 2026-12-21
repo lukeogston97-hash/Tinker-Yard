@@ -21,7 +21,7 @@ import { createOcclusion } from './ar/occlusion.js';
 import { createRecorder } from './ar/recorder.js';
 
 const VERSION = '0.0.1'; // Luke sets the version. Leave it until he says.
-const BUILT = '21 Dec 2026, 11:04'; // update with every push, so the Phone check shows which build a phone has
+const BUILT = '21 Dec 2026, 11:09'; // update with every push, so the Phone check shows which build a phone has
 const DOTS_KEY = 'arrc.dots', HIDE_KEY = 'arrc.hide';
 const SETUP_KEY = 'arrc.setup.v1';
 const SETUP = [

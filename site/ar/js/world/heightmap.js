@@ -1,10 +1,12 @@
 // What stands on the real floor around the car, learned from the phone's distance measurements.
 // Pure maths: no three.js and no DOM, so the same code runs in the Node tests.
 //
-// Game space: the floor is the plane y = 0. The map is a square grid of points on that plane,
-// centred on the origin (where the car was first put down). Each point remembers how tall the
-// thing standing there is, but only inside the band the car can touch (up to `top`). Anything
-// taller, a table top say, is ignored, so the car can still drive underneath.
+// Game space: the floor is the plane y = 0. The map is a square grid of points on that plane, a
+// window `size` metres across that travels with the car (follow), so there is no edge to drive off:
+// what scrolls out behind is forgotten and learned again if the car comes back. Each point
+// remembers how tall the thing standing there is, but only inside the band the car can touch
+// (up to `top`). Anything taller, a table top say, is ignored, so the car can still drive underneath.
+// Points sit on a fixed lattice: point (ci, cj) is at x = ci * cell, z = cj * cell, wherever the window is.
 //
 // A phone measures distance to within a few centimetres, and gets it wrong in patches. So:
 //   - nothing lower than `minHeight` counts (that is the floor, plus error)
@@ -25,7 +27,8 @@ const SEE_THROUGH = 0.03; // a sight line has to pass this far (m) below a thing
 export function createHeightMap({ size = 6, cell = 0.03, top = 0.32, minHeight: startMinHeight = 0.04, maxRange = 4.5 } = {}) {
   let minHeight = startMinHeight; // anything lower than this is treated as floor
   const n = Math.round(size / cell) + 1; // points per side
-  const half = ((n - 1) * cell) / 2;
+  const mid = Math.floor((n - 1) / 2);
+  let wi = -mid, wj = -mid; // lattice position of the window's first point: starts centred on the origin
   const raw = new Float32Array(n * n); // running estimate of height at each point
   const committed = new Float32Array(n * n); // what consumers use: 0 unless solid, and it only moves in steps
   const hits = new Int8Array(n * n);
@@ -38,16 +41,42 @@ export function createHeightMap({ size = 6, cell = 0.03, top = 0.32, minHeight: 
   let touched = new Int32Array(8192), touchedCount = 0;
   let depth = new Float32Array(0), px = new Float32Array(0), py = new Float32Array(0), pz = new Float32Array(0);
   let ratios = new Float32Array(0);
-  const state = { version: 0, solidCount: 0, scale: 1, scaleKnown: false, frames: 0, lastUsed: 0, lastFloor: 0 };
+  const state = { version: 0, solidCount: 0, scale: 1, scaleKnown: false, frames: 0, lastUsed: 0, lastFloor: 0, moves: 0 };
   // The map is also cut into coarse tiles that remember when they last changed, so whoever
   // uses the map (the physics, the dots) can ignore changes that are nowhere near them.
   const TILE = 16, tn = Math.ceil(n / TILE);
   const tileVersion = new Int32Array(tn * tn);
 
+  const cellOf = (metres) => Math.round(metres / cell);
   const index = (x, z) => {
-    const ix = Math.round((x + half) / cell), iz = Math.round((z + half) / cell);
+    const ix = Math.round(x / cell) - wi, iz = Math.round(z / cell) - wj;
     return ix < 0 || iz < 0 || ix >= n || iz >= n ? -1 : ix + iz * n;
   };
+  const at = (ci, cj) => { const i = ci - wi, j = cj - wj; return i < 0 || j < 0 || i >= n || j >= n ? -1 : i + j * n; };
+
+  // Slide everything the map remembers by whole points; what comes into the window starts empty.
+  function slide(a, di, dj) {
+    const old = a.slice();
+    a.fill(0);
+    const i0 = Math.max(0, -di), i1 = Math.min(n, n - di);
+    if (i1 <= i0) return;
+    for (let j = Math.max(0, -dj); j < Math.min(n, n - dj); j++) a.set(old.subarray(i0 + di + (j + dj) * n, i1 + di + (j + dj) * n), i0 + j * n);
+  }
+
+  // Keep the window centred on (x, z): call it with where the car is. The window only moves once
+  // the car is a good way off centre, so this is cheap to call every frame. True when it moved.
+  function follow(x, z) {
+    const di = cellOf(x) - mid - wi, dj = cellOf(z) - mid - wj;
+    const slack = Math.floor(n / 6);
+    if (Math.abs(di) < slack && Math.abs(dj) < slack) return false;
+    for (const a of [raw, committed, hits, solid, tall, tallHits]) slide(a, di, dj);
+    wi += di; wj += dj;
+    let count = 0;
+    for (let i = 0; i < solid.length; i++) count += solid[i];
+    state.solidCount = count; state.moves++;
+    state.version++; tileVersion.fill(state.version); // everyone using the map should look again
+    return true;
+  }
 
   function clear() {
     raw.fill(0); committed.fill(0); hits.fill(0); solid.fill(0); tall.fill(0); tallHits.fill(0);
@@ -57,8 +86,8 @@ export function createHeightMap({ size = 6, cell = 0.03, top = 0.32, minHeight: 
 
   // Has anything changed since `version` inside the square of half-width `r` around (x, z)?
   function changedSince(version, x, z, r) {
-    const a0 = Math.max(0, Math.floor((x - r + half) / cell / TILE)), a1 = Math.min(tn - 1, Math.floor((x + r + half) / cell / TILE));
-    const b0 = Math.max(0, Math.floor((z - r + half) / cell / TILE)), b1 = Math.min(tn - 1, Math.floor((z + r + half) / cell / TILE));
+    const a0 = Math.max(0, Math.floor((Math.floor((x - r) / cell) - wi) / TILE)), a1 = Math.min(tn - 1, Math.floor((Math.ceil((x + r) / cell) - wi) / TILE));
+    const b0 = Math.max(0, Math.floor((Math.floor((z - r) / cell) - wj) / TILE)), b1 = Math.min(tn - 1, Math.floor((Math.ceil((z + r) / cell) - wj) / TILE));
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) if (tileVersion[a + b * tn] > version) return true;
     return false;
   }
@@ -210,22 +239,26 @@ export function createHeightMap({ size = 6, cell = 0.03, top = 0.32, minHeight: 
 
   // Call fn(x, z, height, tall) for every solid point within `radius` of (cx, cz).
   function forEachSolid(cx, cz, radius, fn) {
-    const i0 = Math.max(0, Math.floor((cx - radius + half) / cell)), i1 = Math.min(n - 1, Math.ceil((cx + radius + half) / cell));
-    const j0 = Math.max(0, Math.floor((cz - radius + half) / cell)), j1 = Math.min(n - 1, Math.ceil((cz + radius + half) / cell));
+    const i0 = Math.max(0, Math.floor((cx - radius) / cell) - wi), i1 = Math.min(n - 1, Math.ceil((cx + radius) / cell) - wi);
+    const j0 = Math.max(0, Math.floor((cz - radius) / cell) - wj), j1 = Math.min(n - 1, Math.ceil((cz + radius) / cell) - wj);
     const r2 = radius * radius;
     for (let j = j0; j <= j1; j++) {
-      const z = j * cell - half, dz = z - cz;
+      const z = (wj + j) * cell, dz = z - cz;
       for (let i = i0; i <= i1; i++) {
         const idx = i + j * n;
         if (!solid[idx]) continue;
-        const x = i * cell - half, dx = x - cx;
+        const x = (wi + i) * cell, dx = x - cx;
         if (dx * dx + dz * dz <= r2) fn(x, z, committed[idx], tall[idx] === 1);
       }
     }
   }
 
   return {
-    n, cell, half, top, committed, solid, tall, state, index, clear, addDepthFrame, heightAt, forEachSolid, changedSince,
+    n, cell, size: (n - 1) * cell, top, committed, solid, tall, state, index, clear, addDepthFrame, heightAt, forEachSolid, changedSince, follow, cellOf,
+    // By lattice position (see the top of this file): 0 / false for floor, unknown, or outside the window.
+    heightAtCell(ci, cj) { const k = at(ci, cj); return k < 0 ? 0 : committed[k]; },
+    tallAtCell(ci, cj) { const k = at(ci, cj); return k >= 0 && tall[k] === 1; },
+    get centre() { return { x: (wi + mid) * cell, z: (wj + mid) * cell }; },
     get minHeight() { return minHeight; },
     // Changing what counts as "something" makes what was learned under the old rule unreliable: start again.
     setMinHeight(v) { if (v !== minHeight) { minHeight = v; clear(); } },

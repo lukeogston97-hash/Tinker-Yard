@@ -151,3 +151,29 @@ test('one frame costs little', () => {
   const ms = (performance.now() - t0) / 50;
   assert.ok(ms < 10, `${ms.toFixed(2)} ms per frame`); // about 1.5 ms on a quiet machine; this only guards against something silly
 });
+
+test('the map travels with the car and keeps what is still in reach', () => {
+  const map = createHeightMap();
+  scan(map, makeScene([SHOEBOX]), 30);
+  const before = map.heightAt(0.4, 0.95), count = map.state.solidCount;
+  assert.ok(before > 0.1);
+  assert.equal(map.follow(0.5, 0.2), false, 'a short move does nothing');
+  assert.equal(map.follow(1.5, 0), true, 'a long one slides the map');
+  assert.equal(map.heightAt(0.4, 0.95), before, 'the box is still where it was');
+  assert.equal(map.state.solidCount, count);
+  assert.ok(Math.abs(map.centre.x - 1.5) < 0.02);
+  let k = 0; map.forEachSolid(0.4, 0.95, 0.2, (x, z) => { k++; assert.ok(x > 0.26 && x < 0.54 && z > 0.76 && z < 1.14); });
+  assert.ok(k > 20);
+});
+
+test('what scrolls out of reach is forgotten, and new ground is learned on arrival', () => {
+  const map = createHeightMap();
+  scan(map, makeScene([SHOEBOX]), 30);
+  assert.equal(map.follow(9, 0), true);
+  assert.equal(map.state.solidCount, 0);
+  assert.equal(map.heightAt(0.4, 0.95), 0);
+  const far = { min: [9.3, 0, 0.8], max: [9.5, 0.12, 1.1] };
+  scan(map, makeScene([far]), 30, { eye: [9, 1.3, -0.9], target: [9.2, 0, 0.9] });
+  assert.ok(Math.abs(map.heightAt(9.4, 0.95) - 0.12) < 0.015, `far box reads ${map.heightAt(9.4, 0.95)}`);
+  assert.equal(map.changedSince(0, 9.4, 0.95, 0.3), true);
+});

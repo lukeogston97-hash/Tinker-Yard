@@ -21,18 +21,19 @@ const BODY = { front: 0.266, rear: 0.236 }; // bumper and tail, for setting the 
 const WALL = 1.0; // height (m) given to things the map marks as tall: nothing the car could get its wheels over
 
 export function createTerrain(RAPIER, world, map, { span = 1.8, minInterval = 0.25, sink = 0.004, bridge = 3 } = {}) {
-  const cells = Math.round(span / map.cell / 2) * 2; // cells per side of the patch (even)
+  const cell = map.cell;
+  const cells = Math.round(span / cell / 2) * 2; // cells per side of the patch (even)
   const side = cells + 1;
   const work = new Float32Array(side * side); // patch heights, row by row along X (index ix + jz * side)
   const heights = new Float32Array(side * side); // the same in Rapier's layout: row = along Z, column = along X
-  const active = new Float32Array(map.n * map.n); // what is in the collider right now, by map point (0 outside the patch)
-  let body = null, i0 = 0, j0 = 0, hasPatch = false, builtVersion = -1, since = Infinity;
+  const active = new Float32Array(side * side); // what is in the collider right now (same layout as work)
+  const before = new Float32Array(side * side);
+  let body = null, pi = 0, pj = 0, hasPatch = false, builtVersion = -1, since = Infinity; // (pi, pj): lattice position of the patch's first point
   const stats = { builds: 0, solidInPatch: 0, buildMs: 0 };
 
   function drop() {
     if (body) { world.removeRigidBody(body); body = null; }
-    if (hasPatch) for (let jz = 0; jz <= cells; jz++) active.fill(0, i0 + (j0 + jz) * map.n, i0 + (j0 + jz) * map.n + side);
-    hasPatch = false; stats.solidInPatch = 0;
+    active.fill(0); hasPatch = false; stats.solidInPatch = 0;
   }
 
   // Fill runs of up to `bridge` empty points that have something solid at both ends.
@@ -54,43 +55,40 @@ export function createTerrain(RAPIER, world, map, { span = 1.8, minInterval = 0.
   // and put down, so there is nothing to protect.
   function build(car, freezeUnderCar = true) {
     const t0 = performance.now();
-    const n = map.n, c = map.committed, cell = map.cell, half = map.half;
-    const ni0 = Math.min(n - side, Math.max(0, Math.round((car.x + half) / cell) - cells / 2));
-    const nj0 = Math.min(n - side, Math.max(0, Math.round((car.z + half) / cell) - cells / 2));
-    // forget what is leaving the patch
-    if (hasPatch && (ni0 !== i0 || nj0 !== j0)) {
-      for (let jz = 0; jz <= cells; jz++) for (let ix = 0; ix <= cells; ix++) {
-        const gi = i0 + ix, gj = j0 + jz;
-        if (gi < ni0 || gi > ni0 + cells || gj < nj0 || gj > nj0 + cells) active[gi + gj * n] = 0;
-      }
-    }
-    i0 = ni0; j0 = nj0;
+    const ni = map.cellOf(car.x) - cells / 2, nj = map.cellOf(car.z) - cells / 2;
+    const had = hasPatch, oi = pi, oj = pj;
+    before.set(active);
+    // what the collider held at a lattice position before this rebuild (nothing outside the old patch)
+    const was = (ci, cj) => { const a = ci - oi, b = cj - oj; return !had || a < 0 || b < 0 || a > cells || b > cells ? 0 : before[a + b * side]; };
 
-    const tall = map.tall;
-    for (let jz = 0; jz <= cells; jz++) for (let ix = 0; ix <= cells; ix++) { const g = i0 + ix + (j0 + jz) * n; work[ix + jz * side] = tall[g] && c[g] > 0 ? WALL : c[g]; }
+    for (let jz = 0; jz <= cells; jz++) for (let ix = 0; ix <= cells; ix++) {
+      const h = map.heightAtCell(ni + ix, nj + jz);
+      work[ix + jz * side] = h > 0 && map.tallAtCell(ni + ix, nj + jz) ? WALL : h;
+    }
     for (let jz = 0; jz <= cells; jz++) closeLine(jz * side, 1);
     for (let ix = 0; ix <= cells; ix++) closeLine(ix, side);
 
     const sin = Math.sin(car.yaw || 0), cos = Math.cos(car.yaw || 0);
     let solid = 0;
     for (let jz = 0; jz <= cells; jz++) {
-      const dz = (j0 + jz) * cell - half - car.z;
+      const dz = (nj + jz) * cell - car.z;
       for (let ix = 0; ix <= cells; ix++) {
-        const idx = i0 + ix + (j0 + jz) * n, dx = (i0 + ix) * cell - half - car.x;
+        const dx = (ni + ix) * cell - car.x;
         let h = work[ix + jz * side];
         if (freezeUnderCar) { // forward is (sin, cos), the car's left is (cos, -sin)
           const along = dx * sin + dz * cos;
-          if (along < FOOT.front && along > -FOOT.rear && Math.abs(dx * cos - dz * sin) < FOOT.side) h = active[idx];
+          if (along < FOOT.front && along > -FOOT.rear && Math.abs(dx * cos - dz * sin) < FOOT.side) h = was(ni + ix, nj + jz);
         }
-        active[idx] = h;
+        active[ix + jz * side] = h;
         if (h > 0) solid++;
         heights[jz + ix * side] = h > 0 ? h : -sink;
       }
     }
+    pi = ni; pj = nj;
     if (body) { world.removeRigidBody(body); body = null; }
     hasPatch = true; builtVersion = map.state.version; since = 0; stats.builds++; stats.solidInPatch = solid;
     if (solid) {
-      body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((i0 + cells / 2) * cell - half, 0, (j0 + cells / 2) * cell - half));
+      body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((pi + cells / 2) * cell, 0, (pj + cells / 2) * cell));
       const size = cells * cell;
       world.createCollider(
         RAPIER.ColliderDesc.heightfield(cells, cells, heights, { x: size, y: 1, z: size }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES)
@@ -103,12 +101,10 @@ export function createTerrain(RAPIER, world, map, { span = 1.8, minInterval = 0.
   function update(dt, car) {
     since += dt;
     if (!hasPatch) { if (map.state.solidCount > 0) build(car); return; }
-    const ci = Math.round((car.x + map.half) / map.cell) - cells / 2, cj = Math.round((car.z + map.half) / map.cell) - cells / 2;
-    const wandered = Math.abs(ci - i0) > cells * 0.2 || Math.abs(cj - j0) > cells * 0.2;
+    const wandered = Math.abs(map.cellOf(car.x) - cells / 2 - pi) > cells * 0.2 || Math.abs(map.cellOf(car.z) - cells / 2 - pj) > cells * 0.2;
     if (wandered) { build(car); return; }
     if (since < minInterval || map.state.version === builtVersion) return;
-    const cx = (i0 + cells / 2) * map.cell - map.half, cz = (j0 + cells / 2) * map.cell - map.half;
-    if (map.changedSince(builtVersion, cx, cz, span / 2 + bridge * map.cell)) build(car);
+    if (map.changedSince(builtVersion, (pi + cells / 2) * cell, (pj + cells / 2) * cell, span / 2 + bridge * cell)) build(car);
     else builtVersion = map.state.version; // changed, but not near here
   }
 
