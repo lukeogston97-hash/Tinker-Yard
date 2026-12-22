@@ -1,6 +1,6 @@
 # Tinkeryard: notes for Claude
 
-Luke's game (RustyBolt Labs). A persistent, 24/7 multiplayer RC sandbox in the browser: one backyard map that everyone shares, builds on and expands. A fresh start from the old Unity version: browser versions start at 0.0.1.
+Luke's game (RustyBolt Labs). An online RC world in the browser: open a link and drive, in one clean low-poly yard that everyone shares, 24/7. Re-planned with Luke on 21 Dec 2026 (see `docs/DESIGN.md`); the first design was a realistic backyard, and the game code in `site/test/` is still that 0.0.2 build until the new look is approved. A fresh start from the old Unity version: browser versions start at 0.0.1.
 
 Read `docs/DESIGN.md` (what Luke decided) and `docs/ARCHITECTURE.md` (how the code fits together) before changing anything big.
 
@@ -33,6 +33,23 @@ Read `docs/DESIGN.md` (what Luke decided) and `docs/ARCHITECTURE.md` (how the co
 - Every test build bumps `VERSION` in `site/test/game/version.js` and adds an entry at the top of `site/test/game/data/changelog.js` in the house format: `added` (+), `improved` (~), `fixed` (-). A test checks they match.
 - Player settings are versioned (`core/Settings.js`): if the stored shape changes, bump `SETTINGS_SCHEMA` and migrate.
 - Units are real: metres, kilograms, seconds. Vehicle frame is +X forward, +Y up, +Z right. World is +X east, +Z south.
+
+## Look test (the first step of the re-plan)
+
+- One small drivable scene for Luke to approve the look, the camera and the steering before the world gets built. Not the game, and it will be thrown away once the look is in the game.
+- Test link: https://tinker-yard.pages.dev/look/ (give him this one after every change to it).
+- The page is `site/look/` (plain ES modules, no build step). It borrows Tinkeryard's vendored three.js and Rapier from `site/test/game/vendor`, and has its own copy of the crawler physics from the AR game in `site/look/js/sim/`.
+- What carries over into the game: the models and how they are made (`art/`, read `art/README.md`), the looks (`site/look/js/config/looks.js`), the camera numbers (`render/cameraRig.js`), the tidy-up rule (`sim/props.js`) and whichever steering style Luke picks (`input/drive.js`).
+- `npm run check` and `npm test` do not cover `site/look/`. Check it by eye: `npm run serve`, then `node tools/shot_look.mjs` writes screenshots and drive tests into `out/look/` (names after the command pick which ones).
+- Update `BUILT` in `site/look/js/main.js` with every push, so the menu shows which build a phone has.
+
+## Models and looks (from the re-plan on)
+
+- Models are made in Blender by script and exported as `.glb` (`art/`). Do not build models in game code any more: Luke found the code-built ones rough.
+- A model's pieces name material roles; a look (one entry in `looks.js`) gives every role its colour and sets the light. Changing the look must never need a model change, and the other way round.
+- Solid shapes for the physics are data (`PROP_KINDS` in `sim/props.js`, and `models/shapes.json` written by the Blender script). The physics never reads a model.
+- Keep any single flat physics floor at 100 m across or less. With one 400 m wide the crawler sank into it and crept sideways at rest. A bigger yard needs the floor in pieces.
+- Round loose things need rolling drag (`drag` in `PROP_KINDS`), or a knocked tyre rolls for half a minute and never tidies.
 
 ## AR RC (a separate game parked in this repo)
 

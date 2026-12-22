@@ -18,6 +18,7 @@
     "@fontsource/big-shoulders-stencil": "5.3.1",
     "@types/node": "22.20.7",
     "@types/three": "0.170.0",
+    "puppeteer-core": "^26.3.0",
     "three": "0.170.0",
     "typescript": "5.9.3"
   }

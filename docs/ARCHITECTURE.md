@@ -1,5 +1,8 @@
 # How Tinkeryard is built
 
+> Re-planned on 21 Dec 2026 (see DESIGN.md). Everything below describes the 0.0.2 build in `site/test/game/`,
+> and the way it is put together stays. The section "Where this is going" at the end says what changes.
+
 The game runs in the browser with no download and no build step. Three.js draws it, Rapier (WebAssembly) simulates it, and everything else is plain JavaScript modules with JSDoc types that TypeScript checks (`npm run check`).
 
 ## The big split: simulation and presentation
@@ -89,6 +92,24 @@ Add a prop: give it shapes in the right file in `config/props/`, a builder in th
 
 - Builds are placements, so the same data path serves the map, saves and the admin tools.
 - New vehicle types (diggers, dump trucks) slot into `VEHICLE_TYPES` and `render/models/`.
+
+## Where this is going (from 23 Dec 2026)
+
+What stays: the split between `sim/` (no three.js, fixed step, can save and load itself), `render/`, `session/` and `config/`; content as data; the feedback route; settings; the tests; the online plan in stage 2 (one yard server running the same `sim/`).
+
+What changes, in the order it will be built:
+
+1. Look. Models come from Blender as `.glb` (`art/`), not from builders in `render/models/` and `render/props/`. Each piece names a material role and a look colours the roles (`config/looks.js` in the look test). One fixed camera from above replaces the chase, far and bumper cameras. The look test in `site/look/` proves these before they move in here.
+2. The yard. `config/yard.js` becomes the clean blank yard with its areas (pit, race track, rock garden, playground). The track is laid out from a short description of straights and turns (`render/paint.js` in the look test), and the same description gives the simulation its gates.
+3. Vehicles. Everyone has their own. The crawler is a second kind of vehicle in `sim/` beside the ray-cast buggy: nine bodies on real joints and coil-over shocks, stepped at 240 Hz (`sim/crawlerRig.js` in the look test). How many of those one yard server can run is the thing to measure before promising a player count.
+4. Rules in the simulation: the tidy-up rule (`sim/props.js` in the look test), race gates and the lap clock, vehicle pads in the pit. All of it in `sim/`, so the server decides it.
+5. Input: one stick for one thumb on phones, the keyboard on a PC.
+6. Stage 3 changes meaning. Nothing in the yard needs saving, because everything tidies itself. What is saved is lap times, and later what players build.
+
+Two things learned in the look test that the yard has to respect:
+
+- One flat physics floor has to stay at 100 m across or less. At 400 m the crawler sank into it and crept sideways while standing still. The 60 by 80 m yard fits in one piece; anything bigger needs the floor in pieces.
+- Round loose things need rolling drag, or a knocked tyre rolls across the whole yard and never comes to rest.
 
 ## Tests
 

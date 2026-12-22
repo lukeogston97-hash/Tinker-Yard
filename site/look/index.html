@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2b2723">
+<meta name="robots" content="noindex">
+<title>Tinkeryard look test</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b2723'/%3E%3Cpath d='M7 8h18v5h-6.5v12h-5V13H7z' fill='%23ff6a13'/%3E%3C/svg%3E">
+<script>if (!location.pathname.endsWith('/') && !location.pathname.endsWith('.html')) location.replace(location.pathname + '/' + location.search);</script>
+<link rel="stylesheet" href="css/look.css">
+<script type="importmap">
+{ "imports": {
+  "three": "../test/game/vendor/three/three.module.min.js",
+  "three/addons/": "../test/game/vendor/three/addons/",
+  "@dimforge/rapier3d-compat": "../test/game/vendor/rapier/rapier.mjs"
+} }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="shade"></div>
+
+<div id="ui">
+  <button id="btn-menu" class="round" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+  <p id="tag" class="tag">Look test</p>
+
+  <nav id="menu" class="menu" hidden aria-label="Look test menu">
+    <div class="menu-row">
+      <span class="menu-label">Look</span>
+      <button type="button" data-act="look" id="btn-look">Workshop</button>
+    </div>
+    <div class="menu-row">
+      <span class="menu-label">Steering</span>
+      <button type="button" data-act="steer" id="btn-steer">Point the stick</button>
+    </div>
+    <div class="menu-row">
+      <span class="menu-label">Car</span>
+      <button type="button" data-act="reset">Put it back</button>
+    </div>
+    <p class="menu-note" id="steer-note"></p>
+    <p class="menu-note build" id="build"></p>
+  </nav>
+
+  <p id="hint" class="hint" hidden></p>
+  <div id="stick" class="stick" role="application" aria-label="Drive stick">
+    <div class="stick-knob"></div>
+  </div>
+  <p id="loading" class="loading">Loading the yard</p>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

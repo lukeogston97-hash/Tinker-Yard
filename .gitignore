@@ -3,3 +3,6 @@ node_modules/
 *.log
 /tmp/
 .wrangler/
+out/
+__pycache__/
+art/blend/

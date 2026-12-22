@@ -1,0 +1,73 @@
+/* Tinkeryard look test. The controls are dark and see-through so they sit over any look.
+   Same one-thumb stick and small menu button as the AR game. */
+@font-face { font-family: "Big Shoulders"; font-weight: 700; font-display: swap; src: url("../../test/game/vendor/fonts/big-shoulders-700.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("../../test/game/vendor/fonts/barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("../../test/game/vendor/fonts/barlow-500.woff2") format("woff2"); }
+
+:root {
+  --orange: #ff6a13;
+  --bone: #efe7d6;
+  --graphite: #14110e;
+  --steel: #8e959c;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e5dac3; overscroll-behavior: none; }
+body { font: 500 16px/1.35 "Barlow", system-ui, sans-serif; color: var(--bone); -webkit-user-select: none; user-select: none; touch-action: none; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* a soft darkening towards the corners, so the eye stays on the middle of the yard */
+#shade { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(20, 17, 14, 0) 52%, rgba(20, 17, 14, 0.17) 100%); }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+.round { position: absolute; top: calc(12px + var(--safe-t)); left: calc(12px + var(--safe-l)); width: 44px; height: 44px; border-radius: 50%;
+  border: 1.5px solid rgba(239, 231, 214, 0.6); background: rgba(20, 17, 14, 0.62); display: grid; place-content: center; gap: 4px; cursor: pointer; padding: 0; }
+.round span { display: block; width: 17px; height: 2px; border-radius: 1px; background: var(--bone); }
+.round[aria-expanded="true"] { background: var(--graphite); border-color: var(--orange); }
+
+/* black label tape, as on the Tinkeryard menus */
+.tag { position: absolute; top: calc(20px + var(--safe-t)); right: calc(14px + var(--safe-r)); margin: 0; padding: 3px 9px 2px; background: var(--graphite); color: var(--bone);
+  font: 700 15px/1.3 "Big Shoulders", "Barlow", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 2px; pointer-events: none; }
+
+.stick { position: absolute; left: 50%; bottom: calc(34px + var(--safe-b)); width: 148px; height: 148px; margin-left: -74px; border-radius: 50%; touch-action: none;
+  border: 2px solid rgba(239, 231, 214, 0.7); background:
+    linear-gradient(rgba(239, 231, 214, 0.55), rgba(239, 231, 214, 0.55)) 50% 9px / 2px 14px no-repeat,
+    linear-gradient(rgba(239, 231, 214, 0.55), rgba(239, 231, 214, 0.55)) 50% calc(100% - 9px) / 2px 14px no-repeat,
+    linear-gradient(rgba(239, 231, 214, 0.4), rgba(239, 231, 214, 0.4)) 9px 50% / 9px 2px no-repeat,
+    linear-gradient(rgba(239, 231, 214, 0.4), rgba(239, 231, 214, 0.4)) calc(100% - 9px) 50% / 9px 2px no-repeat,
+    rgba(20, 17, 14, 0.34); }
+.stick-knob { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; will-change: transform;
+  background: repeating-conic-gradient(#3a3632 0deg 6deg, #23201d 6deg 12deg); border: 2px solid rgba(239, 231, 214, 0.9); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4); }
+.stick-knob::after { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: #2b2723; border: 1px solid rgba(239, 231, 214, 0.25); }
+.stick.is-active, .stick.is-active .stick-knob { border-color: var(--orange); }
+
+.hint, .loading { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; max-width: min(86vw, 360px); width: max-content; text-align: center;
+  padding: 9px 14px; border-radius: 6px; background: rgba(20, 17, 14, 0.8); color: var(--bone); font-size: 16px; pointer-events: none; }
+.hint { bottom: calc(204px + var(--safe-b)); }
+.loading { top: 45%; }
+
+.menu { position: absolute; top: calc(64px + var(--safe-t)); left: calc(12px + var(--safe-l)); width: min(calc(100vw - 24px), 320px);
+  background: rgba(20, 17, 14, 0.95); color: var(--bone); border-radius: 8px; padding: 4px 14px 10px; }
+.menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid rgba(142, 149, 156, 0.35); }
+.menu-label { font: 700 20px/1 "Big Shoulders", "Barlow", sans-serif; letter-spacing: 0.03em; }
+.menu button { min-height: 40px; padding: 0 14px; border-radius: 5px; border: 1.5px solid rgba(239, 231, 214, 0.6); background: transparent; color: var(--bone); font-weight: 500; cursor: pointer; }
+.menu button:active { background: rgba(239, 231, 214, 0.16); }
+.menu-note { margin: 10px 0 0; font: 400 14px/1.4 "Barlow", system-ui, sans-serif; color: #d6cfc0; }
+.menu-note.build { color: var(--steel); font-size: 13px; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .stick { left: auto; right: calc(40px + var(--safe-r)); bottom: calc(24px + var(--safe-b)); margin-left: 0; width: 132px; height: 132px; }
+  .hint { bottom: calc(24px + var(--safe-b)); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .stick { opacity: 0.55; }
+  .stick:hover, .stick.is-active { opacity: 1; }
+}

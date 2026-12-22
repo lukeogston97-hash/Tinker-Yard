@@ -24,6 +24,9 @@ for (const dir of ['postprocessing', 'shaders', 'math', 'geometries', 'lights', 
   copy(`three/examples/jsm/${dir}`, `three/addons/${dir}`);
 }
 
+// Model loader (models are made in Blender and exported as .glb)
+copy('three/examples/jsm/loaders/GLTFLoader.js', 'three/addons/loaders/GLTFLoader.js');
+
 // Rapier physics (compat build: WebAssembly inlined, no extra fetch)
 copy('@dimforge/rapier3d-compat/dist/rapier.mjs', 'rapier/rapier.mjs');
 

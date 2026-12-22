@@ -53,3 +53,5 @@ See `docs/ARCHITECTURE.md` for how it fits together and `docs/DESIGN.md` for the
 ## Licences
 
 Game code: all rights reserved, RustyBolt Labs. Third-party files in `site/test/game/vendor` keep their own licences (see `site/test/game/vendor/LICENSES.md`).
+
+The game is being re-planned as a clean low-poly online yard (see `docs/DESIGN.md`). The first step is a small look test at `site/look/` (https://tinker-yard.pages.dev/look/); its models are made in Blender by the scripts in `art/`.
